@@ -48,12 +48,15 @@ node_modules/
 /.slint-native/
 /*.json
 /*.json.*
-/*.cookie*
-/*.session*
-/*.token*
+*.cookie*
+*.session*
+*.token*
 
 # Private notes, screenshots, optional media and local project history
-/docs/
+/docs/*
+!/docs/BUILD.md
+!/docs/RELEASE.md
+!/docs/THIRD_PARTY.md
 /os-tide-*/
 /AGENTS.md
 /*.md
@@ -61,7 +64,6 @@ node_modules/
 !/CONTRIBUTING.md
 !/SECURITY.md
 !/LICENSE.md
-!/THIRD_PARTY.md
 /lyric-pet.zst
 *.mp4
 *.mov
@@ -73,10 +75,11 @@ node_modules/
 *.lrc
 *.jpg
 *.jpeg
-/assets/anna*
-/assets/coast.png
-/assets/sea-song*
-/assets/keyboard.png
-/assets/browser.png
-/lyric-mv-tools/*.png
-!/RELEASE.md
+/ui/assets/anna*
+/ui/assets/coast.png
+/ui/assets/sea-song*
+/ui/assets/keyboard.png
+/ui/assets/browser.png
+/tools/lyric-mv/*.png
+/ui/assets/lyric-pet.zst
+/ui/assets/contact.png

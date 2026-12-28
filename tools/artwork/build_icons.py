@@ -3,7 +3,7 @@ from pathlib import Path
 
 import resvg_py
 
-OUT = Path(__file__).resolve().with_name("assets")
+OUT = Path(__file__).resolve().parents[2] / "ui" / "assets"
 
 SYMBOLS = {
     'menu': '<path d="M3 17L9 7Q10 5 11 7L14 12L16 9Q17 7.5 18 9L23 17ZM4 20H22" />',

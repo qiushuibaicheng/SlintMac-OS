@@ -2,7 +2,7 @@
 # Run on this board with the matching Jellyfin package and header archive.
 # Build in an isolated directory. Do not replace the system's FFmpeg libraries.
 set -euo pipefail
-src=$(cd -- "$(dirname -- "$0")" && pwd)
+src=$(CDPATH= cd -- "$(dirname -- "$0")/../native" && pwd -P)
 deb=$(realpath "$1")
 tgz=$(realpath "$2")
 out=$(realpath -m "$3")
@@ -20,7 +20,9 @@ gcc -O3 -mcpu=cortex-a53 -fopenmp -pthread -DWINDOW_FX -Wall -Iheaders -I/usr/in
     -L"$lib" -Wl,-rpath-link,"$lib" -lavformat -lavcodec -lavutil -ldrm -l:libzstd.so.1 -lm -o rkstage
 gcc -O3 -mcpu=cortex-a53 -fPIC -shared -Wall "$src/music_tint.c" -lm -o music_tint.so
 LD_LIBRARY_PATH="$lib" ldd ./rkstage > dependencies.txt
-while read -r name arrow path rest;do
+while read -r name arrow rest;do
+    # Strip the address suffix while keeping spaces in the build directory.
+    path=${rest% \(0x*\)}
     if [[ $arrow == "=>" && $path == "$lib/"* ]];then
         install -m644 -- "$path" "rk-lib/$name"
     fi

@@ -1,6 +1,6 @@
 // Linux AArch64, offscreen only. See load_assets for the two fixture profiles.
 // gcc -O3 -DWINDOW_FX -fopenmp -pthread -ffunction-sections -fdata-sections
-//     -I/usr/include/libdrm bench_mv.c -Wl,--gc-sections -l:libzstd.so.1 -lm -o clip
+//     -Inative -I/usr/include/libdrm benchmarks/bench_mv.c -Wl,--gc-sections -l:libzstd.so.1 -lm -o clip
 #define main rkstage_main
 #include "rkstage.c"
 #undef main

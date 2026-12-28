@@ -1,7 +1,7 @@
 """Build the small silent lyric sprite sheet from the user's dsh-pet checkout.
 
 Run on Linux with ffmpeg/libvpx-vp9 and libzstd. No playback URLs, frame
-decoding or filesystem polling during song playback. See THIRD_PARTY.md for credits.
+decoding or filesystem polling during song playback. See docs/THIRD_PARTY.md for credits.
 """
 import argparse
 import ctypes as c

@@ -1,7 +1,7 @@
 #!/bin/bash
 # No MPP, FFmpeg package, playback libraries or video assets required.
 set -euo pipefail
-src=$(cd -- "$(dirname -- "$0")" && pwd)
+src=$(CDPATH= cd -- "$(dirname -- "$0")/../native" && pwd -P)
 out=$(realpath -m "$1")
 test ! -e "$out" || { echo "Use a fresh output file" >&2; exit 1; }
 gcc -O3 -mcpu=cortex-a53 -fopenmp -pthread -Wall -Wextra -I/usr/include/libdrm \

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run on the box. Reuse rkstage's private, pinned FFmpeg ABI.
 set -euo pipefail
-src=$(cd -- "$(dirname -- "$0")" && pwd)
+src=$(CDPATH= cd -- "$(dirname -- "$0")/../native" && pwd -P)
 tgz=$(realpath "$1")
 lib=$(realpath "$2")
 out=$(realpath -m "$3")

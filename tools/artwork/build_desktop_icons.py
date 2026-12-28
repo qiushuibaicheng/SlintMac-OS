@@ -1,7 +1,7 @@
 """Original SlintMac Dock artwork. Build off-device with resvg-py and Pillow.
 
-    python build_desktop_icons.py --out <staging-directory> --sheet
-    python build_desktop_icons.py --out assets
+    python tools/artwork/build_desktop_icons.py --out <staging-directory> --sheet
+    python tools/artwork/build_desktop_icons.py
 
 Uses no fonts, external images or embedded bitmaps. The clock uses a pre-rendered texture while tracking the finger.
 """
@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image
 import resvg_py
 
+OUT = Path(__file__).resolve().parents[2] / "ui" / "assets"
 SIZE = 224
 FRAME = "M43 5H85C99 5 107 6 114 13S123 29 123 43V85C123 99 122 107 115 114S99 123 85 123H43C29 123 21 122 14 115S5 99 5 85V43C5 29 6 21 13 14S29 5 43 5Z"
 
@@ -229,7 +230,7 @@ def build(out, sheet):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--out", default=OUT, type=Path, help="Output folder (default: ui/assets)")
     parser.add_argument("--sheet", action="store_true")
     args = parser.parse_args()
     build(args.out, args.sheet)

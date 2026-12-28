@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { Resvg } = require('@resvg/resvg-js')
 
-const assets = path.resolve(__dirname, '..', 'assets')
+const assets = path.resolve(__dirname, '..', '..', 'ui', 'assets')
 const source = path.join(assets, 'horizon.svg')
 const target = path.join(assets, 'horizon.png')
 const args = process.argv.slice(2)

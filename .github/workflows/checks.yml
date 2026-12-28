@@ -20,7 +20,7 @@ jobs:
       - name: Check source set and test without local files
         run: python -B source_check.py --git --test
       - name: Check shell scripts
-        run: for script in *.sh; do bash -n "$script" || exit 1; done
+        run: for script in scripts/*.sh config/*.sh; do bash -n "$script" || exit 1; done
 
       - name: Build and verify the source ZIP
         run: |
@@ -29,4 +29,15 @@ jobs:
           sha256sum --check SHA256SUMS
           unzip -q ./*-source.zip -d extracted
           cd extracted/SlintMac-OS-*/
-          python -B source_check.py
+          python -B source_check.py --stage "$RUNNER_TEMP/runtime"
+          cd "$RUNNER_TEMP/runtime"
+          test -x native_xsession.sh
+          test -x rkplay_session.sh
+          test -s assets/dock.rgba
+          test -s lyric-scenes.zst
+          test -f launcher.py
+          test -f main.py
+          test -f app.slint
+          test ! -e source_check.py
+          test ! -e test_desktop.py
+          python -B -c "import check_device; list(check_device.dependencies())"

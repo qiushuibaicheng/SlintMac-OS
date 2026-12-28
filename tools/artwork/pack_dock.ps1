@@ -1,5 +1,5 @@
-# Rebuild: pwsh -NoProfile -File .\pack_dock.ps1
-# Verify without writing: pwsh -NoProfile -File .\pack_dock.ps1 -Check
+# Rebuild: pwsh -NoProfile -File .\tools\artwork\pack_dock.ps1
+# Verify without writing: pwsh -NoProfile -File .\tools\artwork\pack_dock.ps1 -Check
 # Firmware format: top-down RGBA8 with straight alpha, no padding or header.
 [CmdletBinding()]
 param([switch]$Check)
@@ -8,10 +8,11 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-$assets = Join-Path $PSScriptRoot 'assets'
+$ui = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../ui')).Path
+$assets = Join-Path $ui 'assets'
 $output = Join-Path $assets 'dock.rgba'
 $order = 'home', 'apps', 'video', 'douyin', 'music', 'focus', 'inbox', 'activity', 'settings'
-$shell = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'shell.slint'))
+$shell = [IO.File]::ReadAllText((Join-Path $ui 'shell.slint'))
 $icons = [regex]::Match($shell, '(?s)\bicons\s*:\s*\[(.*?)\]\s*;').Groups[1].Value
 $names = [regex]::Matches($icons, '@image-url\("assets/([^"]+)\.png"\)') |
     ForEach-Object { $_.Groups[1].Value }

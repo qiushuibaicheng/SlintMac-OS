@@ -3,7 +3,7 @@ from pathlib import Path
 
 import resvg_py
 
-OUT = Path(__file__).resolve().with_name("assets")
+OUT = Path(__file__).resolve().parents[2] / "ui" / "assets"
 FRAME = "M64 3 C110 3 125 9 125 64 S110 125 64 125 3 119 3 64 18 3 64 3Z"
 
 

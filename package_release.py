@@ -4,12 +4,12 @@ import gzip
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+import re
 import tarfile
 import zipfile
 
 from source_check import ROOT, regular, verify
 
-NAME = "SlintMac-OS-v0.1.0"
 NATIVE = ("rkcomp", "music_tint.so", "rime_query")
 
 
@@ -24,20 +24,23 @@ def native_files(directory):
         yield name, data
 
 
-def write(out, native=None):
+def write(out, native=None, version="dev"):
+    if not re.fullmatch(r"dev|v[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Expected dev or a version such as v1.2.3")
+    prefix = "SlintMac-OS-" + version
     files = {n: regular(ROOT, n).read_bytes() for n in sorted(verify(ROOT))}
-    extra = dict(native_files(native)) if native else {}
+    extra = {"build/native/" + n: data for n, data in native_files(native)} if native else {}
     out.mkdir(parents=True, exist_ok=True)
-    source = out / (NAME+"-source.zip")
+    source = out / (prefix+"-source.zip")
     outputs = [source]
     if extra:
-        outputs.append(out / (NAME+"-rk3528-arm64.tar.gz"))
+        outputs.append(out / (prefix+"-rk3528-arm64.tar.gz"))
     sums = out / "SHA256SUMS"
     if any(p.exists() or p.is_symlink() for p in outputs+[sums]):
         raise FileExistsError("Use a fresh release directory")
     with zipfile.ZipFile(source, "x") as z:
         for n, data in files.items():
-            item = zipfile.ZipInfo(NAME+"/"+n)
+            item = zipfile.ZipInfo(prefix+"/"+n)
             item.create_system = 3
             item.external_attr = (0o100755 if n.endswith(".sh") else 0o100644) << 16
             z.writestr(item, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
@@ -46,8 +49,8 @@ def write(out, native=None):
                 filename="", mode="wb", fileobj=dest, mtime=0) as gz, tarfile.open(
                 fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
             for n, data in (files | extra).items():
-                item = tarfile.TarInfo(NAME+"/"+n)
-                item.mode = 0o755 if n.endswith(".sh") or n in ("rkcomp","rime_query") else 0o644
+                item = tarfile.TarInfo(prefix+"/"+n)
+                item.mode = 0o755 if n.endswith(".sh") or n in ("build/native/rkcomp", "build/native/rime_query") else 0o644
                 item.size = len(data)
                 tar.addfile(item, BytesIO(data))
     with sums.open("x", encoding="ascii", newline="\n") as f:
@@ -60,5 +63,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--native", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--version", default="dev", help="archive label, e.g. v1.2.3 (default: dev)")
     args = parser.parse_args()
-    write(args.out, args.native)
+    write(args.out, args.native, args.version)

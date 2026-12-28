@@ -35,7 +35,9 @@ def reference_display(directory):
 
 
 def dependencies():
-    pins = Path(__file__).with_name("requirements.txt")
+    pins = Path(__file__).resolve().with_name("requirements.txt")
+    if pins.parent.name == "tools" and not pins.is_file():
+        pins = pins.parent.parent / pins.name
     for line in pins.read_text("utf8").splitlines():
         line = line.partition("#")[0].strip()
         if not line:
