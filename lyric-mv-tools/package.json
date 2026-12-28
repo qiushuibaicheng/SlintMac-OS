@@ -1,0 +1,8 @@
+{
+  "name": "lyric-mv-tools",
+  "private": true,
+  "scripts": {"build":"node build_lyric_scenes.cjs"},
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

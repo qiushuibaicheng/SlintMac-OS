@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" width="1600" height="1200">
+  <title>远岬 · Cape at dusk</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#173665"/>
+      <stop offset=".34" stop-color="#567bac"/>
+      <stop offset=".55" stop-color="#bdacc3"/>
+      <stop offset=".68" stop-color="#ffc199"/>
+    </linearGradient>
+    <linearGradient id="bay" x2=".22" y2="1">
+      <stop stop-color="#efa99c"/>
+      <stop offset=".25" stop-color="#859bbb"/>
+      <stop offset="1" stop-color="#375583"/>
+    </linearGradient>
+    <linearGradient id="cape" x2=".85" y2=".35">
+      <stop stop-color="#142d53"/>
+      <stop offset="1" stop-color="#365284"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1600V1200H0z"/>
+  <circle cx="1140" cy="672" r="60" fill="#ffead1"/>
+  <path fill="#847ea3" d="M0 730Q330 624 673 761T1600 580V880H0z"/>
+  <path fill="#616f96" d="M1600 657C1312 665 1343 800 830 813H1600z"/>
+  <path fill="url(#bay)" d="M0 810H1600V1200H0z"/>
+  <path fill="#ead3cd" opacity=".6" d="M1050 820h161l-80 5zm37 25h169l-87 4zm-98 44h187l-82 6z"/>
+  <path fill="#425c88" d="M0 522C424 609 343 792 890 843L0 899z"/>
+  <path fill="url(#cape)" d="M0 635C267 673 383 879 648 898Q719 905 790 926L0 1030z"/>
+  <path fill="#1b365e" d="M1600 780C1432 827 1398 963 1207 1011C866 1097 719 1081 541 1200H1600z"/>
+  <path fill="#102748" d="M0 849Q249 883 432 1018T1130 1200H0z"/>
+</svg>

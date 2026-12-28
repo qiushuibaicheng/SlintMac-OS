@@ -1,0 +1,268 @@
+// All coordinates are logical. Nine stable targets share one gesture grab.
+// The icon textures are drawn once on the development PC, never rasterized on drag.
+export component Dock inherits Rectangle {
+    in property <int> tab;
+    in property <[int]> running;
+    callback overview();
+    in property <bool> light;
+    in property <bool> motion: true;
+    callback open(int, bool);
+    private property <bool> swept;
+    callback prepare();
+    in property <bool> accelerated;
+    callback lens-at(int) -> bool;
+    private property <bool> native-lens;
+    private property <int> hover-slot: -1;
+    function end-lens() {
+        if root.native-lens { root.lens-at(-1); }
+        root.native-lens = false;
+    }
+    changed accelerated => { if !root.accelerated { root.end-lens(); } }
+    // Keep an unmoving finger raised without producing duplicate frames.
+    // Stale gestures (e.g. a destroyed view) still expire in the compositor.
+    Timer {
+        running: root.native-lens && root.touching;
+        interval: 650ms;
+        triggered => {
+            if root.native-lens && !root.lens-at(round(327.4 + track.mouse-x / 1px * 1.8)) {
+                root.end-lens();
+            }
+        }
+    }
+    out property <bool> touching: track.pressed;
+    // Magnification remains synchronous. Preparing a 2048 x 1536 cutout
+    // competes with the NV12 flip, so skip it while the finger is moving.
+    private property <bool> prepared;
+    private property <bool> steady;
+    private property <length> anchor;
+    changed touching => {
+        if !root.touching { root.end-lens(); }
+        root.prepared = false;
+        root.steady = true;
+        if root.touching {
+            root.anchor = track.pressed-x;
+            // Prepare the desktop, never the app, on contact. The leftmost
+            // "show desktop" slot and presses on open panes keep their timer.
+            if root.motion && root.tab < 0 && root.anchor >= 86px && !root.native-lens {
+                root.prepared = true;
+                root.prepare();
+            }
+        }
+    }
+    Timer {
+        interval: 42ms;
+        running: root.motion && root.touching && !root.prepared && !root.native-lens;
+        triggered => {
+            // A reversal can land near the previous sample. After a sweep
+            // require two quiet intervals, while taps only need one.
+            if root.touching && root.target >= 0 && abs(track.mouse-x - root.anchor) < 9px {
+                if root.steady {
+                    root.prepared = true;
+                    root.prepare();
+                }
+                root.steady = true;
+            } else {
+                root.steady = false;
+            }
+            root.anchor = track.mouse-x;
+        }
+    }
+    private property <[int]> tabs: [-1, 5, 1, 8, 3, 2, 6, 0, 4];
+    width: root.tabs.length * 86px + 28px;
+    height: 104px;
+    in property <int> compacted: -1;
+    private property <int> opened: -2;
+    changed tab => {
+        if root.tab >= 0 && root.motion && root.compacted < 0 {
+            root.opened = root.tab;
+            settle.restart();
+        }
+    }
+    settle := Timer { interval: 155ms; running: root.opened >= 0; triggered => { root.opened = -2; } }
+    private property <int> target: root.native-lens ? root.hover-slot :
+        track.pressed && track.mouse-y >= -60px && track.mouse-y <= 120px && track.mouse-x >= 0 && track.mouse-x < track.width ? floor(track.mouse-x / 86px) : -1;
+    private property <length> focal-x: target < 0 || root.native-lens ? -200px : track.mouse-x;
+    private property <[image]> icons: [
+        @image-url("assets/home.png"), @image-url("assets/apps.png"),
+        @image-url("assets/video.png"), @image-url("assets/douyin.png"),
+        @image-url("assets/music.png"), @image-url("assets/focus.png"),
+        @image-url("assets/inbox.png"),
+        @image-url("assets/activity.png"), @image-url("assets/settings.png")
+    ];
+    private property <[string]> names: ["桌面", "启动台", "哔哩哔哩", "抖音", "音乐", "专注时钟", "收件箱", "活动监视器", "系统设置"];
+    // A highlight and two narrow rims replace backdrop sampling on the colorkey plane.
+    Rectangle {
+        x: 0; y: 7px; width: parent.width; height: 91px; border-radius: 28px;
+        // Opaque fill keeps the icon strip cheap to repaint over video.
+        background: root.light ? #d8e1f4 : #2b3754;
+        Rectangle { x: 29px; y: 1px; width: parent.width - 58px; height: 1px;
+            background: root.light ? #ffffff : #7d8aa2; }
+        border-width: 1px; border-color: root.light ? #fbfeff : #ffffff70;
+        Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
+            border-radius: 26px; border-width: 1px; border-color: #ffffff18; }
+        for x0 in [99,615] : Rectangle {
+            x: x0 * 1px; width: 1px; y: 14px; height: 62px;
+            background: root.light ? #1f344c2a : #ffffff2b;
+        }
+    }
+    for art[i] in root.icons: Rectangle {
+        width: 86px; height: 94px; x: 14px + i * 86px; y: 0;
+        private property <int> id: root.tabs[i];
+        private property <bool> down: root.target == i;
+        private property <float> distance: ((i + 0.5) * 86px - root.focal-x) / 86px;
+        private property <float> weight: root.target >= 0 && root.motion ? max(0,1 - abs(self.distance) / 1.55) : 0;
+        private property <float> lens: weight * weight * (3 - 2 * weight);
+        private property <length> swell: lens * 21px;
+        private property <length> shift: !root.motion || root.target < 0 ? 0px : clamp(distance,-1,1) * clamp(2.1 - abs(distance),0,1) * 10px;
+        private property <length> bounce: root.motion && !track.pressed && root.opened == self.id ? 12px : 0px;
+        animate swell,shift { duration: !root.motion || track.pressed ? 0ms : 135ms; easing: ease-out; }
+        animate bounce { duration: root.motion ? 125ms : 0ms; easing: ease-out; }
+        private property <length> side: 67px + swell;
+        private property <length> cx: 43px + shift;
+        private property <length> top: 17px - swell * 1.42 - bounce;
+        private property <int> state: i > 0 && root.running.length > self.id ? root.running[self.id] : 0;
+        if root.motion && (self.down || self.bounce > 0px) : Rectangle {
+            x: parent.cx - self.width/2; y: 71px; width: 48px; height: 9px;
+            background: #0c153633; border-radius: 5px;
+        }
+        Image {
+            width: parent.side; height: self.width; x: parent.cx - self.width/2; y: parent.top;
+            source: art;
+            image-rendering: smooth;
+        }
+        if root.tab == self.id || self.state > 0 : Rectangle {
+            width: root.tab == parent.id ? 13px : 5px; height: 5px;
+            x: parent.cx - self.width/2; y: 86px; border-radius: 2.5px;
+            background: parent.state == 2 ? (root.light ? #b06400 : #ffc354) : (root.light ? #25385f : #ffffff);
+        }
+        if self.down : Rectangle {
+            width: 112px; height: 36px; x: -13px; y: -57px;
+            border-radius: 12px; background: root.light ? #f6f9ff : #1a243c;
+            border-color: root.light ? #b7c5dc : #ffffff50; border-width: 1px;
+            Text { text: root.names[i]; color: root.light ? #172643 : white; font-size: 15px; font-weight: 600;
+                horizontal-alignment: center; vertical-alignment: center; }
+        }
+        if root.motion && root.compacted == self.id && self.id >= 0 : Rectangle {
+            private property <bool> land;
+            // Defer the state change until after the initial layout. An init
+            // assignment can resolve both keyframes before LinuxFB paints.
+            Timer { interval: 12ms; running: !parent.land; triggered => { parent.land = true; } }
+            private property <float> step: land ? 1 : 0;
+            animate step { duration: 190ms; easing: ease-in-out; }
+            x: parent.cx - self.width/2; y: -98px + 150px * step;
+            width: 105px - 92px * step; height: 73px - 62px * step;
+            border-radius: 8px - 6px * step;
+            background: root.light ? #f7faff : #303c5c; border-width: 1.5px; border-color: #ffd26b;
+            if self.step < 0.88 : Image {
+                width: parent.height * 0.74; height: self.width; source: art;
+                x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+            }
+        }
+    }
+    track := TouchArea {
+        x: 14px; width: root.width - 28px; height: 100%;
+        moved => {
+            if !self.pressed { return; }
+            // A sweep selects on release, even if it returns to the active icon.
+            if !root.swept && abs(self.mouse-x - self.pressed-x) > 18px { root.swept = true; }
+            if !root.accelerated { return; }
+            if self.mouse-y < -60px || self.mouse-y > 120px || self.mouse-x < 0px || self.mouse-x >= self.width {
+                root.end-lens();
+                return;
+            }
+            if root.native-lens || abs(self.mouse-x - self.pressed-x) > 3px {
+                let slot = floor(self.mouse-x / 86px);
+                if root.hover-slot != slot { root.hover-slot = slot; }
+                let accepted = root.lens-at(round(327.4 + self.mouse-x / 1px * 1.8));
+                if root.native-lens != accepted { root.native-lens = accepted; }
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { root.swept = false; }
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.end-lens(); }
+            if e.kind == PointerEventKind.up && self.pressed-y - self.mouse-y > 75px { root.overview(); }
+            else if e.kind == PointerEventKind.up && self.mouse-x >= 0 && self.mouse-x < self.width
+                && self.mouse-y >= -60px && self.mouse-y <= 120px {
+                let slot = floor(self.mouse-x / 86px);
+                root.open(root.tabs[slot], !root.swept && slot == floor(self.pressed-x / 86px));
+            }
+        }
+    }
+}
+
+export component LightButton inherits Rectangle {
+    in property <int> mark;
+    in property <color> tint;
+    callback tapped;
+    callback preparing;
+    width: 40px; height: 44px;
+    Rectangle {
+        width: pad.pressed ? 21px : 16px; height: self.width; border-radius: self.width / 2;
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        background: @linear-gradient(180deg, root.tint.brighter(10%),root.tint.darker(7%)); border-width: 1px; border-color: #00000021;
+        if pad.pressed : Path {
+            width: 10px; height: 10px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+            viewbox-width: 10; viewbox-height: 10; stroke: #292033; stroke-width: 1.5px;
+            commands: root.mark == 3 ? "M 1 6 L 1 1 L 6 1 M 4 9 L 9 9 L 9 4" : root.mark == 2 ? "M 0 5 H 10" : "M 1 1 L 9 9 M 9 1 L 1 9";
+        }
+    }
+    pad := TouchArea {
+        pointer-event(e) => { if e.kind == PointerEventKind.down { root.preparing(); } }
+        clicked => { root.tapped(); }
+    }
+}
+
+export component Level inherits Rectangle {
+    in property <string> title;
+    in property <int> amount;
+    in property <int> low;
+    in property <bool> light;
+    in property <bool> quiet;
+    callback adjusted(int);
+    callback tapped;
+    height: 74px;
+    Text {
+        x: 5px; y: 0; height: 27px; width: parent.width - 88px; overflow: elide; text: root.title;
+        color: root.light ? #202734 : #f4f6fb; font-size: 15px; font-weight: 600;
+    }
+    Text {
+        x: parent.width - 82px; width: 76px; y: 0; height: 27px; text: root.quiet ? "已静音" : root.amount + "%";
+        color: root.light ? #425163 : #c5cce2; font-size: 14px; horizontal-alignment: right;
+    }
+    TouchArea { height: 28px; clicked => { root.tapped(); } }
+    Rectangle {
+        y: 33px; height: 32px; border-radius: 16px;
+        background: root.light ? #cdd6e5 : #454e65;
+        Rectangle {
+            x: 0; height: 100%; width: 32px + (parent.width - 32px) * (root.quiet ? 0 : (root.amount - root.low) / (100 - root.low));
+            background: root.light ? #1676ed : #418dff; border-radius: 16px;
+            Rectangle {
+                x: parent.width - 30px; y: 2px; width: 28px; height: 28px;
+                border-radius: 14px; background: white;
+            }
+        }
+    }
+    pad := TouchArea {
+        y: 27px; height: 47px;
+        private property <int> position: max(root.low, min(100, root.low + round((self.mouse-x - 16px) / (self.width - 32px) * (100 - root.low))));
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down || e.kind == PointerEventKind.up { root.adjusted(self.position); }
+        }
+        moved => { if self.pressed && self.position != root.amount { root.adjusted(self.position); } }
+    }
+}
+
+export component MenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> strong;
+    in property <bool> selected;
+    in property <image> art;
+    in property <bool> symbol: false;
+    callback tapped;
+    height: 42px; width: symbol ? 44px : words.preferred-width + 24px;
+    Rectangle { x: 1px; y: 3px; width: parent.width - 2px; height: 36px; border-radius: 10px;
+        background: ta.pressed || root.selected ? #ffffff36 : transparent; }
+    if root.symbol : Image { source: root.art; width: 24px; height: 24px; x: 10px; y: 9px; }
+    words := Text { text: root.label; color: white; font-size: 15px; font-weight: root.strong ? 700 : 500; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { clicked => { root.tapped(); } }
+}

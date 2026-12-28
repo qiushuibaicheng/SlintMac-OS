@@ -1,0 +1,12 @@
+[Unit]
+Description=RK3528 Phone Wireless Keyboard Service (Port 8891)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/slint_os/phone_kb_server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,145 @@
+// Fixed dial geometry. Elapsed time changes tick colours, never their positions.
+component FocusButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> light;
+    in property <bool> solid;
+    in property <bool> expand;
+    callback hit();
+    horizontal-stretch: 1;
+    border-radius: 14px;
+    background: pad.pressed ? #b04e26 : solid ? #cf5426 : light ? #fffdfb : #403733;
+    border-width: 1px;
+    border-color: solid ? #00000008 : light ? #dfcec0 : #ffffff19;
+    private property <color> ink: pad.pressed || solid ? white : light ? #573323 : #fff0df;
+    if root.expand : Path {
+        width: 16px; height: 16px; viewbox-width: 20; viewbox-height: 20;
+        x: parent.width/2 - 46px; y: (parent.height - self.height)/2;
+        commands: "M2 8 V2 H8 M12 2 H18 V8 M18 12 V18 H12 M8 18 H2 V12";
+        stroke: root.ink; stroke-width: 1.8px;
+    }
+    Text {
+        x: root.expand ? 10px : 0px; width: parent.width; text: root.label;
+        color: root.ink; font-size: parent.width < 85px ? 13px : 16px; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    pad := TouchArea { clicked => { root.hit(); } }
+}
+
+export component FocusClock inherits Rectangle {
+    in property <bool> light;
+    in property <string> clock;
+    in property <string> date;
+    in property <string> remaining;
+    in property <float> progress;
+    callback act(string);
+    callback cinema();
+
+    private property <bool> done: root.remaining == "已完成";
+    private property <bool> running: root.remaining != "" && !root.done;
+    private property <bool> split: self.width >= 760px || self.width >= self.height * 1.08;
+    private property <length> inset: clamp(min(self.width, self.height) * 0.052, 16px, 40px);
+    private property <length> panel: root.split ? min(415px, self.width * 0.41) : min(470px, self.width - root.inset * 2);
+    private property <length> control-h: root.split ? min(320px, self.height - root.inset * 2) : 157px;
+    private property <length> face-w: root.split ? self.width - root.panel - root.inset * 2 : self.width;
+    private property <length> face-h: root.split ? self.height : self.height - root.control-h - root.inset;
+    private property <length> diameter: min(520px, min(root.face-w, root.face-h) - root.inset * 1.4);
+    private property <color> ink: light ? #3f2b22 : #fff1df;
+    private property <color> sub: light ? #84604c : #d1b298;
+    private property <color> orange: light ? #c94818 : #ff9961;
+    private property <int> ticks: root.done ? 60 : root.running ? floor(clamp(root.progress, 0, 1) * 60) : 0;
+    border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;
+    background: light ? #f8f2eb : #241f20;
+    clip: true;
+
+    Rectangle {
+        width: root.diameter; height: self.width;
+        x: (root.face-w - self.width)/2 + (root.split ? root.inset * 0.35 : 0px);
+        y: (root.face-h - self.height)/2;
+        border-radius: self.width/2;
+        background: root.light ? #eedbc8 : #48332c;
+        border-color: root.light ? #e4ccb6 : #684a39; border-width: 1px;
+        Rectangle {
+            width: parent.width * 0.962; height: self.width; border-radius: self.width/2;
+            background: root.light ? #fffcf7 : #322a27;
+            border-width: 1px; border-color: root.light ? white : #80604b;
+        }
+        for i in 60 : Rectangle {
+            property <bool> major: floor(i / 5) * 5 == i;
+            property <angle> phase: i * 6deg;
+            width: root.diameter * (self.major ? 0.025 : 0.012);
+            height: self.width; border-radius: self.width/2;
+            x: (parent.width - self.width)/2 + sin(self.phase) * parent.width * 0.428;
+            y: (parent.height - self.height)/2 - cos(self.phase) * parent.height * 0.428;
+            background: i < root.ticks || (i == 0 && !root.running) ? root.orange
+                : self.major ? (root.light ? #b48e71 : #c49775) : (root.light ? #dfcfc1 : #665147);
+        }
+        Rectangle {
+            width: parent.width * 0.777; height: self.width; border-radius: self.width/2;
+            background: root.light ? #fff6eb : #3c302b;
+            border-color: root.light ? #f4e5d7 : #4b3c33; border-width: 1px;
+        }
+        Text {
+            y: parent.height * 0.247; height: parent.height * 0.103;
+            text: root.running ? "剩余时间" : root.done ? "休息一下吧" : "本地时间";
+            color: root.orange; font-size: root.diameter * 0.053; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        Text {
+            y: parent.height * 0.348; height: parent.height * 0.294;
+            text: root.running || root.done ? root.remaining : root.clock;
+            color: root.ink; font-family: "Ubuntu Sans"; font-weight: 600;
+            font-size: root.diameter * (root.running ? 0.215 : root.done ? 0.177 : 0.142);
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        Text {
+            x: parent.width * 0.2; width: parent.width * 0.6;
+            y: parent.height * 0.63; height: parent.height * 0.102;
+            text: root.running || root.done ? root.clock : root.date;
+            color: root.sub; font-size: root.diameter * 0.048; overflow: elide;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        width: root.panel; height: root.control-h;
+        x: root.split ? parent.width - self.width - root.inset * 1.4 : (parent.width - self.width)/2;
+        y: root.split ? (parent.height - self.height)/2 : parent.height - self.height - root.inset;
+        if !root.done : Text {
+            y: 0; height: root.split ? 54px : 38px;
+            text: root.running ? "正在专注" : "专注时钟";
+            font-weight: 700; font-size: root.split ? clamp(parent.width * 0.125, 25px, 36px) : 20px;
+            color: root.ink; horizontal-alignment: center; vertical-alignment: center;
+        }
+        if root.done : FocusButton {
+            y: 0; height: root.split ? 48px : 40px; width: min(180px, parent.width);
+            label: "返回时钟"; light: root.light; hit => { root.act("focus:0"); }
+        }
+        if root.split : Text {
+            y: 56px; height: 32px; color: root.sub;
+            text: root.running ? root.date : root.done ? "开始下一次专注" : "选择专注时长";
+            font-size: 15px; overflow: elide; horizontal-alignment: center; vertical-alignment: center;
+        }
+        if root.split && root.running : Rectangle {
+            y: 109px; height: 6px; border-radius: 3px;
+            background: root.light ? #e6d4c1 : #624c41;
+            Rectangle { x: 0; width: parent.width * clamp(root.progress, 0, 1);
+                height: parent.height; border-radius: 3px; background: root.orange; }
+        }
+        if !root.running : HorizontalLayout {
+            y: parent.height - (root.split ? 146px : 112px);
+            height: root.split ? 66px : 50px; spacing: root.panel < 235px ? 6px : 10px;
+            for duration in [5, 25, 45] : FocusButton {
+                label: duration + " 分钟"; solid: duration == 25; light: root.light;
+                hit => { root.act("focus:" + duration); }
+            }
+        }
+        if root.running : FocusButton {
+            y: parent.height - (root.split ? 146px : 112px);
+            height: root.split ? 66px : 50px; label: "结束专注"; solid: true;
+            hit => { root.act("focus:0"); }
+        }
+        FocusButton {
+            y: parent.height - self.height; height: root.split ? 57px : 50px;
+            label: "沉浸模式"; light: root.light; expand: true; hit => { root.cinema(); }
+        }
+    }
+}

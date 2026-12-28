@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:;base-uri 'none'">
+<title>起始页 · SlintMac</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101337 url("assets/coast.png") center/cover fixed;color:white;font:18px/1.5 system-ui,"Noto Sans CJK SC",sans-serif}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12vh 3vw 5vh;background:linear-gradient(#0d122333,#120e3e33 35%,#12123b8a)}
+time{font-size:20px;letter-spacing:2px}h1{font-size:clamp(44px,6vw,76px);margin:6px auto 36px;font-weight:600;letter-spacing:1px}
+input,button,a{font:inherit;border:0;text-decoration:none;cursor:pointer;color:white;border-radius:14px}
+form{display:flex;align-items:center;gap:6px;background:#fff;color:#24324c;padding:7px;border-radius:24px;width:min(710px,93%);box-shadow:0 10px 40px #090b2838}
+input{min-width:0;cursor:text;padding:8px 16px;color:#24324c;background:white;flex:1;outline-color:#7aaaff;outline-offset:-2px}
+button{background:#ffffff29;padding:10px 22px}form button{background:#205ee2}button:active,a:active{opacity:.75}
+nav{width:min(760px,98%);display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:44px}
+a{display:flex;align-items:center;flex-direction:column;gap:8px;width:126px;font-weight:500;text-shadow:0 1px 5px #0f0b43}
+b{display:grid;place-items:center;width:72px;height:72px;background:#fff;border-radius:22px;font-size:30px;box-shadow:0 6px 20px #12073330;text-shadow:none}
+small{font-size:16px;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+dialog{border:none;border-radius:24px;padding:28px;width:min(480px,92%);background:#172342;color:white}
+dialog::backdrop{background:#080c2599}dialog input{display:block;width:100%;margin:12px 0;padding:14px}dialog div{display:flex;gap:12px;justify-content:end}
+#error{min-height:24px;color:#ffb9c1;font-size:15px}#save{background:#2065ed}#remove{margin-right:auto}
+@media(max-height:500px){main{padding-top:5vh}nav{margin-top:24px}h1{font-size:32px;margin:8px auto 16px}}
+</style>
+<main>
+<time></time><h1>你好</h1>
+<form><input autofocus id="query" type="text" autocomplete="off" aria-label="搜索或打开网址" placeholder="用必应搜索，或输入网址"><button>前往</button></form>
+<nav></nav>
+</main>
+<dialog>
+<strong>常用网站</strong>
+<input id="title" maxlength="16" placeholder="网站名称" aria-label="网站名称">
+<input id="url" maxlength="2048" placeholder="网址" aria-label="网址">
+<div id="error" role="status"></div>
+<div><button id="remove">移除</button><button id="cancel">取消</button><button id="save">保存</button></div>
+</dialog>
+<script>
+const $=s=>document.querySelector(s), dialog=$('dialog')
+function tick(){
+ const d=new Date()
+ $('time').textContent=d.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})+'   '+d.toTimeString().slice(0,5)
+ const h=d.getHours()
+ $('h1').textContent=h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好'
+}
+tick();setInterval(tick,15000)
+function website(raw){
+ if(!/^(?:https?:\/\/|localhost(?:[/:]|$)|[^\s/?#]+\.[^\s/?#]+)/i.test(raw))return
+ try{
+  const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw)
+  if(!u.username&&!u.password&&/^https?:$/.test(u.protocol))return u.href
+ }catch{}
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const q=$('#query').value.trim()
+ if(q)location.assign(website(q)||'https://www.bing.com/search?q='+encodeURIComponent(q))
+}
+let sites=[['哔哩哔哩','https://www.bilibili.com/'],['GitHub','https://github.com/'],['百度','https://www.baidu.com/'],['知乎','https://www.zhihu.com/']]
+try{let saved=JSON.parse(localStorage.getItem('slint.sites'));if(Array.isArray(saved))sites=saved.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&website(x[1])).slice(0,8)}catch{}
+let index=-1
+function edit(i){
+ index=i;$('#title').value=sites[i]?.[0]||'';$('#url').value=sites[i]?.[1]||''
+ $('#error').textContent='';$('#remove').hidden=i<0;dialog.showModal()
+}
+function draw(){
+ const nav=$('nav')
+ nav.replaceChildren()
+ for(const [i,[title,url]] of sites.entries()){
+  const a=document.createElement('a'),b=document.createElement('b'),s=document.createElement('small')
+  a.href=website(url);b.textContent=Array.from(title)[0];s.textContent=title;b.style.color=['#ea5389','#171935','#2764ed','#1376ed','#7c50cc'][i%5]
+  a.append(b,s);nav.append(a)
+  let delay
+  a.onpointerdown=()=>{delay=setTimeout(()=>edit(i),620)}
+  a.onpointercancel=a.onpointerleave=a.onpointerup=()=>clearTimeout(delay)
+  a.oncontextmenu=e=>{e.preventDefault();if(!dialog.open)edit(i)}
+  a.onclick=e=>{if(dialog.open)e.preventDefault()}
+ }
+ if(sites.length<8){const a=document.createElement('a');a.innerHTML='<b style="color:#213c80">＋</b><small>添加网站</small>';a.tabIndex=0;a.onclick=()=>edit(-1);nav.append(a)}
+}
+function commit(copy){
+ try{localStorage.setItem('slint.sites',JSON.stringify(copy))}catch{$('#error').textContent='未能保存到本机';return}
+ sites=copy;dialog.close();draw()
+}
+$('#cancel').onclick=()=>dialog.close()
+$('#remove').onclick=()=>commit(sites.filter((_,i)=>i!==index))
+$('#save').onclick=()=>{
+ const name=$('#title').value.trim(),url=website($('#url').value.trim())
+ if(!name||!url){$('#error').textContent='请填写名称和有效网址';return}
+ const copy=sites.slice();copy[index<0?sites.length:index]=[name,url];commit(copy)
+}
+draw()
+</script>
+</html>

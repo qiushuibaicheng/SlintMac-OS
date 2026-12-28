@@ -1,0 +1,3 @@
+# Runtime on the reference ARM64 image, CPython 3.12.
+slint==1.19.1b1
+Pinyin2Hanzi==0.1.1

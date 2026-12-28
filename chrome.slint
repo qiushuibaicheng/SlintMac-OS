@@ -1,0 +1,339 @@
+import { Level } from "shell.slint";
+
+component Material inherits Rectangle {
+    in property <bool> light;
+    out property <color> ink: light ? #192236 : #f3f6ff;
+    out property <color> sub: light ? #57637a : #bcc7dc;
+    out property <color> surface: light ? #f9fbff : #333e55;
+    out property <color> line: light ? #152d500f : #ffffff12;
+    out property <color> blue: light ? #0967d6 : #81bfff;
+}
+
+component Panel inherits Material {
+    border-radius: 25px; border-width: 1px;
+    border-color: root.light ? #ffffff : #7b89a4;
+    background: root.light ? @linear-gradient(160deg,#eef5ff,#cdd9eb) : @linear-gradient(160deg,#2a354d,#1a2234);
+}
+
+component Glyph inherits Rectangle {
+    in property <int> icon;
+    in property <bool> on: true;
+    private property <[color]> accents: [#1676f4,#2677ff,#7156c9,#636d88,#f58032,#27a799,#276de8,#68758c];
+    border-radius: self.width * 0.3;
+    background: root.on ? root.accents[root.icon] : #69758c;
+    if root.icon == 0 || root.icon == 6 || root.icon == 7 : Image {
+        source: root.icon == 0 ? @image-url("assets/wifi.png") : root.icon == 6 ? @image-url("assets/sound.png") : @image-url("assets/power.png");
+        width: parent.width * 0.68; height: self.width; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+    }
+    if root.icon == 1 : Path {
+        x: parent.width * 0.16; y: self.x; width: parent.width * 0.68; height: self.width;
+        viewbox-width: 24; viewbox-height: 24; stroke: #fff; stroke-width: 2px;
+        commands: "M 6 6 L 18 18 L 12 22 L 12 2 L 18 6 L 6 18";
+    }
+    if root.icon == 2 : Path {
+        x: parent.width * 0.16; y: self.x; width: parent.width * 0.68; height: self.width;
+        viewbox-width: 24; viewbox-height: 24; fill: #fff;
+        commands: "M 15 2 C 10 3 8 9 12 14 C 14 17 19 17 22 15 A 10 10 0 1 1 15 2 Z";
+    }
+    if root.icon == 3 : Text { text: "i"; font-family: "Ubuntu Sans"; font-size: root.height * 0.72; font-weight: 700;
+        color: #fff; horizontal-alignment: center; vertical-alignment: center; }
+    if root.icon == 4 : Rectangle {
+        width: parent.width * 0.65; height: self.width;
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        border-radius: self.width/2; background: #fff;
+        Rectangle { width: parent.width * 0.4; height: parent.height * 0.8; x: parent.width * 0.5; y: parent.height * 0.1;
+            background: #ad4c1a; border-top-right-radius: self.width; border-bottom-right-radius: self.width; }
+    }
+    if root.icon == 5 : Image {
+        x: parent.width * 0.1; y: self.x; width: parent.width * 0.8; height: self.width; source: @image-url("assets/home.png");
+    }
+}
+
+component ControlTile inherits Material {
+    in property <int> icon;
+    in property <string> caption;
+    in property <string> detail;
+    in property <bool> on: true;
+    in property <bool> short;
+    callback hit();
+    border-radius: 17px;
+    background: pad.pressed ? (root.light ? #d5e8ff : #405475) : root.surface;
+    border-color: root.line; border-width: 1px;
+    Glyph { x: root.short ? 10px : 14px; y: (parent.height - self.height)/2;
+        width: root.short ? 32px : 39px; height: self.width; icon: root.icon; on: root.on; }
+    Text { x: root.short ? 50px : 64px; y: (parent.height - self.height)/2 - (root.detail == "" ? 0px : 11px);
+        height: 26px; width: parent.width - self.x - 9px;
+        text: root.caption; color: root.ink; font-size: root.short ? 14px : 16px;
+        font-weight: 600; overflow: elide; vertical-alignment: center; }
+    if root.detail != "" : Text {
+        x: 64px; y: parent.height/2 + 1px; height: 24px; width: parent.width - self.x - 10px;
+        text: root.detail; color: root.sub; font-size: 14px; overflow: elide; vertical-alignment: center;
+    }
+    pad := TouchArea { clicked => { root.hit(); } }
+}
+
+export component ControlPanel inherits Panel {
+    in property <string> wifi;
+    in property <string> output;
+    in property <string> remaining;
+    in property <bool> bluetooth;
+    in property <int> bright;
+    in property <int> volume;
+    in property <bool> muted;
+    in property <bool> paused;
+    in property <bool> coast;
+    callback act(string,int);
+    width: 409px; height: 465px;
+    TouchArea { }
+    Text { x: 22px; y: 4px; height: 51px; width: 175px; text: "控制中心";
+        font-size: 20px; font-weight: 700; color: root.ink; vertical-alignment: center; }
+    TouchArea { x: parent.width - 126px; y: 4px; width: 110px; height: 49px;
+        Text { text: "系统设置   ›"; color: root.blue; font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; }
+        clicked => { root.act("settings",1); }
+    }
+    ControlTile { x: 14px; y: 57px; width: 186px; height: 78px; icon: 0; light: root.light;
+        caption: "Wi-Fi"; detail: root.wifi; on: root.wifi != "未连接"; hit => { root.act("settings",0); } }
+    ControlTile { x: 209px; y: 57px; width: 186px; height: 78px; icon: 1; light: root.light;
+        caption: "蓝牙"; detail: root.bluetooth ? "已打开" : "已关闭"; on: root.bluetooth; hit => { root.act("settings",1); } }
+    ControlTile { x: 14px; y: 144px; width: 186px; height: 60px; icon: 2; light: root.light; short: true;
+        caption: root.remaining == "" ? "专注时钟" : "专注  " + root.remaining; hit => { root.act("go",2); } }
+    ControlTile { x: 209px; y: 144px; width: 186px; height: 60px; icon: 4; light: root.light; short: true;
+        caption: root.light ? "切换到深色" : "切换到浅色"; hit => { root.act("theme",0); } }
+    Rectangle {
+        x: 14px; y: 213px; width: 381px; height: 174px;
+        border-radius: 18px; background: root.surface; border-color: root.line; border-width: 1px;
+        Level { x: 15px; y: 11px; width: 351px; title: "显示亮度"; amount: root.bright; low: 20; light: root.light;
+            adjusted(v) => { root.act("brightness",v); } }
+        Rectangle { x: 17px; width: 347px; y: 86px; height: 1px; background: root.line; }
+        Level { x: 15px; y: 93px; width: 351px; title: root.output == "" ? "声音" : root.output; amount: root.volume;
+            light: root.light; quiet: root.muted; tapped => { root.act("mute",0); }
+            adjusted(v) => { root.act("volume",v); } }
+    }
+    ControlTile { x: 14px; y: 396px; width: 116px; height: 55px; icon: 6; light: root.light; short: true;
+        caption: root.muted ? "取消静音" : "静音"; on: !root.muted; hit => { root.act("mute",0); } }
+    ControlTile { x: 139px; y: 396px; width: 145px; height: 55px; icon: 5; light: root.light; short: true;
+        caption: root.coast ? "更换壁纸" : root.paused ? "播放壁纸" : "暂停壁纸";
+        hit => { root.act(root.coast ? "go" : "pause",7); } }
+    ControlTile { x: 293px; y: 396px; width: 102px; height: 55px; icon: 7; light: root.light; short: true;
+        caption: "熄屏"; hit => { root.act("sleep",0); } }
+}
+
+export component SheetMenu inherits Panel {
+    in property <int> kind;
+    in property <string> title;
+    in property <int> tab;
+    in property <int> space;
+    in property <bool> large;
+    in property <bool> peeking;
+    in property <[int]> counts;
+    callback act(string,int);
+    private property <[string]> labels: kind == 1 ?
+        ["关于本机","系统设置","动态壁纸","调度中心",peeking ? "恢复窗口" : "显示桌面","熄屏"] :
+        kind == 2 ? ["切换窗口","移到左侧","移到右侧",large ? "还原大小" : "铺满屏幕","最小化","关闭窗口"] :
+        ["桌面 1","桌面 2","桌面 3","管理所有窗口"];
+    private property <[string]> commands: kind == 1 ?
+        ["settings","settings","go","overview","go","sleep"] : kind == 2 ?
+        ["cycle","layout","layout","layout","min","close"] : ["space","space","space","overview"];
+    private property <[int]> args: kind == 1 ? [3,2,7,0,-1,0] : kind == 2 ? [0,1,2,3,tab,tab] : [0,1,2,0];
+    width: 244px; height: self.labels.length * 47px + 57px;
+    border-radius: 17px;
+    TouchArea { }
+    Text { x: 21px; y: 3px; height: 41px; width: parent.width - 42px; text: root.kind == 1 ? "SlintMac OS" : root.kind == 2 ? root.title : "切换桌面";
+        font-size: 15px; font-weight: 600; color: root.sub; vertical-alignment: center; }
+    for item[i] in labels : Rectangle {
+        x: 7px; y: 43px + 47px * i; width: parent.width - 14px; height: 46px;
+        private property <bool> selected: root.kind == 3 && i == root.space;
+        border-radius: 11px; background: tap.pressed || self.selected ? #217afa : transparent;
+        if i == root.labels.length - 2 && root.kind != 3 : Rectangle {
+            x: 12px; y: 0; width: parent.width - 24px; height: 1px; background: root.line;
+        }
+        Text { x: 15px; width: parent.width - 29px; text: item;
+            color: tap.pressed || parent.selected ? #fff : root.ink; font-size: 16px; vertical-alignment: center; }
+        if root.kind == 3 && i < 3 : Text {
+            x: parent.width - 127px; width: 112px; text: root.counts[i] + " 个窗口"; color: tap.pressed || parent.selected ? white : root.sub;
+            horizontal-alignment: right; vertical-alignment: center; font-size: 14px;
+        }
+        tap := TouchArea { clicked => { root.act(root.commands[i],root.args[i]); } }
+    }
+}
+
+export component Sidebar inherits Material {
+    in property <int> selected;
+    in property <bool> motion: true;
+    in property <color> accent;
+    in property <string> wifi;
+    in property <string> output;
+    callback select(int);
+    callback wallpaper();
+    background: root.light ? #e2e9f4 : #222938;
+    border-bottom-left-radius: 16px;
+    Image { x: 18px; y: 19px; width: 56px; height: 56px; source: @image-url("assets/settings.png"); }
+    Text { x: 85px; y: 22px; width: parent.width - 93px; height: 28px; text: "SlintMac"; font-size: 19px; color: root.ink; font-weight: 700; }
+    Text { x: 85px; y: 50px; width: parent.width - 93px; height: 25px; text: "系统设置"; font-size: 15px; color: root.sub; }
+    Rectangle { x: 13px; y: 102px + root.selected * 58px; height: 53px; width: parent.width - 26px;
+        border-radius: 13px; background: root.accent;
+        animate y { duration: root.motion ? 140ms : 0ms; easing: ease-out; }
+    }
+    for item[i] in ["Wi-Fi 网络","声音与蓝牙","外观与动效","关于本机","桌面壁纸"] : Rectangle {
+        x: 13px; y: 102px + i * 58px; width: parent.width - 26px; height: 53px;
+        background: press.pressed ? #6284c351 : transparent; border-radius: 13px;
+        Glyph { x: 11px; y: 10px; width: 33px; height: 33px; icon: i == 2 ? 4 : i == 4 ? 5 : i; }
+        Text { x: 57px; width: parent.width - 65px; text: item; color: root.selected == i ? white : root.ink;
+            font-size: 16px; font-weight: root.selected == i ? 700 : 500; vertical-alignment: center; }
+        press := TouchArea { clicked => { if i < 4 { root.select(i); } else { root.wallpaper(); } } }
+    }
+    Rectangle { x: 21px; y: parent.height - 114px; width: parent.width - 42px; height: 1px; background: root.light ? #bbc7df : #ffffff24; }
+    for item[i] in [root.wifi,root.output] : Rectangle {
+        x: 21px; y: parent.height - 97px + i * 41px; width: parent.width - 42px; height: 38px;
+        Glyph { y: 6px; x: 0; width: 26px; height: 26px; icon: i == 0 ? 0 : 6; }
+        Text { x: 37px; width: parent.width - 39px; text: item; font-size: 14px; color: root.sub; overflow: elide; vertical-alignment: center; }
+    }
+}
+
+
+// Miniature vector window samples, no screenshots or background texture decoding.
+component Sample inherits Rectangle {
+    in property <bool> light;
+    in property <color> accent;
+    in property <int> variant;
+    border-radius: 12px;
+    background: root.light ? @linear-gradient(146deg,#92defe,#8489ec 64%,#fac3cc) :
+        @linear-gradient(135deg,#224a79,#5951ac 65%,#d48c9d);
+    Rectangle { x: root.width * 0.07; y: parent.height * 0.09; width: parent.width * 0.57; height: parent.height * 0.7;
+        border-radius: 7px; background: root.light ? #eaefff : #242e4a;
+        for n in [0,1,2] : Rectangle { x: 7px; y: 10px + n * 12px; width: parent.width * 0.32; height: 5px;
+            border-radius: 2px; background: n == 0 ? root.accent : #8d98b3; }
+    }
+    Rectangle {
+        x: parent.width * 0.29; y: parent.height * 0.24; width: parent.width * 0.63; height: parent.height * 0.67;
+        border-radius: root.variant == 1 ? 12px : root.variant == 2 ? 3px : 7px;
+        background: root.light ? #ffffff : #404760; border-color: root.light ? #ffffffc4 : #7582a7; border-width: 1px;
+        for tint[i] in [#ff6059,#ffbd44,#29c840] : Rectangle { x: 9px + i * 8px; y: 8px; width: 5px; height: 5px; border-radius: 3px; background: tint; }
+        Rectangle { height: 5px; x: 9px; y: 21px; width: parent.width * 0.60; border-radius: 3px; background: #929fb8; }
+        Rectangle { height: 10px; x: parent.width - self.width - 9px; y: parent.height - 17px; width: parent.width * 0.28;
+            border-radius: 5px; background: root.accent; }
+    }
+}
+
+export component Appearance inherits Material {
+    in property <int> theme;
+    in property <bool> motion;
+    in property <color> accent;
+    callback choose(int,bool);
+    callback toggle();
+    private property <[color]> tints: [#007aff,#8865ed,#0375b4,#12aa99];
+    private property <length> gap: 12px;
+    Text { x: 3px; y: 0; height: 38px; text: "外观"; color: root.ink; font-size: 23px; font-weight: 700; }
+    for name[i] in ["浅色","深色"] : Rectangle {
+        x: i * (self.width + root.gap); y: 48px; height: parent.height * 0.28;
+        width: (parent.width - root.gap)/2; border-radius: 18px; background: root.surface;
+        property <bool> chosen: root.light == (i == 0);
+        border-color: self.chosen ? root.accent : root.line; border-width: self.chosen ? 3px : 1px;
+        Sample { x: 14px; y: 14px; height: parent.height - 28px; width: parent.width * 0.59;
+            light: i == 0; variant: root.theme; accent: root.accent; }
+        Text { x: parent.width * 0.59 + 29px; width: parent.width * 0.41 - 33px;
+            color: root.ink; font-size: 17px; font-weight: 600; vertical-alignment: center;
+            text: name + (parent.chosen ? "   ✓" : ""); }
+        TouchArea { clicked => { root.choose(root.theme,i == 0); } }
+    }
+    Text { x: 4px; y: parent.height * 0.28 + 65px; height: 35px;
+        text: "窗口风格"; font-size: 17px; color: root.ink; font-weight: 600; }
+    for name[i] in ["海洋蓝","鸢尾紫","石板蓝","薄荷绿"] : Rectangle {
+        x: i * (self.width + root.gap); y: parent.height * 0.28 + 104px;
+        width: (parent.width - 3 * root.gap) / 4; height: root.height * 0.255;
+        background: root.surface; border-radius: 17px; border-width: i == root.theme ? 3px : 1px;
+        border-color: i == root.theme ? root.tints[i] : root.line;
+        Sample { x: 11px; y: 11px; width: parent.width - 22px; height: parent.height - 49px; light: root.light;
+            variant: i; accent: root.tints[i]; }
+        Rectangle { x: parent.width / 2 - 44px; y: parent.height - 27px; width: 16px; height: 16px; border-radius: 8px; background: root.tints[i]; }
+        Text { x: parent.width/2 - 19px; width: 78px; y: parent.height - 38px; height: 38px; text: name;
+            color: root.ink; vertical-alignment: center; font-size: 15px; font-weight: 600; }
+        TouchArea { clicked => { root.choose(i,root.light); } }
+    }
+    Rectangle {
+        x: 0; y: root.height * 0.535 + 127px; width: root.width; height: min(105px,root.height - self.y - 4px);
+        border-radius: 18px; background: root.surface; border-color: root.line; border-width: 1px;
+        Text { x: 20px; y: parent.height/2 - 31px; height: 30px; text: "减少动态效果";
+            color: root.ink; font-size: 17px; font-weight: 600; vertical-alignment: center; }
+        Text { x: 20px; y: parent.height / 2 + 1px; height: 30px; text: "关闭 Dock 放大、窗口收起动效和切换动画";
+            color: root.sub; font-size: 15px; vertical-alignment: center; }
+        Rectangle { width: 52px; height: 31px; border-radius: 16px;
+            x: parent.width - 76px; y: (parent.height - self.height)/2;
+            background: root.motion ? (root.light ? #c3cbda : #606b82) : #28b95e;
+            Rectangle { width: 25px; height: 25px; border-radius: 13px; x: root.motion ? 3px : 24px; y: 3px; background: white; }
+        }
+        TouchArea { clicked => { root.toggle(); } }
+    }
+}
+
+export component About inherits Material {
+    in property <string> sys;
+    in property <string> uptime;
+    in property <string> disk;
+    in property <string> ram;
+    in property <string> ip;
+    in property <string> tunnel;
+    in property <string> temp;
+    in property <string> notice;
+    callback act(string);
+    Image { width: 106px; height: self.width; x: (parent.width - self.width)/2; y: 2px; source: @image-url("assets/home.png"); }
+    Text { y: 116px; height: 47px; text: "SlintMac OS"; font-size: 31px; font-family: "Ubuntu Sans"; color: root.ink; font-weight: 700; horizontal-alignment: center; }
+    Text { y: 163px; height: 31px; text: root.notice == "" ? root.sys + "    ·    " + root.temp : root.notice; overflow: elide; color: root.sub; font-size: 15px; horizontal-alignment: center; }
+    Rectangle {
+        x: 0; y: 209px; width: parent.width; height: parent.height - self.y - 82px;
+        background: root.surface; border-radius: 18px;
+        for label[i] in ["显示器","运行时间","存储空间","桌面内存","网络地址","WireGuard"] : Rectangle {
+            x: 20px; y: i*self.height; height: parent.height/6; width: parent.width - 40px;
+            property <[string]> values: ["2048 × 1536    ·    60 Hz",root.uptime,root.disk,root.ram,root.ip,root.tunnel];
+            Text { x: 0; width: 130px; text: label; color: root.ink; font-weight: 600; font-size: 16px; vertical-alignment: center; }
+            Text { x: 136px; width: parent.width - self.x; text: parent.values[i]; color: root.sub; font-size: 15px;
+                vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+            if i > 0 : Rectangle { y: 0px; height: 1px; background: root.line; }
+        }
+    }
+    for label[i] in ["活动监视器","网络诊断","释放缓存","重新启动…"] : Rectangle {
+        width: (parent.width - 36px)/4; height: 51px; x: i * (self.width + 12px); y: parent.height - self.height - 7px;
+        border-radius: 14px; background: press.pressed ? #7181a84e : root.surface;
+        Text { text: label; color: i == 3 ? (root.light ? #cd2531 : #ff969b) : root.blue; font-size: 16px; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center; }
+        press := TouchArea { clicked => { root.act(i == 0 ? "monitor" : i == 1 ? "ping_test" : i == 2 ? "drop_cache" : "reboot"); } }
+    }
+}
+
+
+// Only shown on an explicit left/right snap with no partner on that desktop.
+export component Partner inherits Panel {
+    in property <int> tab;
+    in property <[int]> running;
+    in property <bool> motion;
+    callback select(int);
+    private property <[string]> titles: ["活动监视器","哔哩哔哩","专注时钟","音乐","系统设置","启动台","收件箱","动态壁纸","抖音"];
+    private property <[image]> icons: [@image-url("assets/activity.png"),@image-url("assets/video.png"),
+        @image-url("assets/focus.png"),@image-url("assets/music.png"),@image-url("assets/settings.png"),
+        @image-url("assets/apps.png"),@image-url("assets/inbox.png"),@image-url("assets/home.png"),@image-url("assets/douyin.png")];
+    private property <length> band: (root.height - 98px)/4;
+    private property <length> cell: (root.width - 35px)/2;
+    TouchArea { }
+    Text { x: 24px; y: 12px; width: parent.width - 142px; height: 40px; text: "选择另一侧的应用";
+        color: root.ink; font-size: 22px; font-weight: 700; vertical-alignment: center; }
+    Text { x: 24px; y: 52px; width: parent.width - 38px; height: 24px; text: "已打开的窗口会移到当前桌面";
+        color: root.sub; font-size: 14px; }
+    Rectangle { x: parent.width - 98px; y: 15px; width: 80px; height: 41px;
+        background: cancel.pressed ? #578ceb50 : root.surface; border-radius: 12px;
+        Text { text: "跳过"; font-size: 15px; color: root.blue; horizontal-alignment: center; vertical-alignment: center; }
+        cancel := TouchArea { clicked => { root.select(-1); } }
+    }
+    for n in [0,1,2,3,4,5,6,7] : Rectangle {
+        private property <int> index: n >= root.tab ? n + 1 : n;
+        x: 14px + mod(n,2) * (root.cell + 7px); width: root.cell; y: 84px + floor(n / 2) * root.band; height: root.band - 7px;
+        background: tap.pressed ? #317fee33 : root.surface; border-color: root.line; border-width: 1px; border-radius: 17px;
+        Image { x: 13px; width: min(68px, parent.height - 17px); height: self.width;
+            y: (parent.height - self.height)/2 + (tap.pressed && root.motion ? 2px : 0px); source: root.icons[parent.index]; }
+        Text { x: 90px; y: parent.height/2 - 25px; height: 27px; width: parent.width - self.x - 8px;
+            text: root.titles[parent.index]; font-size: 16px; color: root.ink; font-weight: 600; overflow: elide; }
+        Text { x: 90px; y: parent.height/2 + 3px; height: 24px; width: parent.width - self.x - 8px;
+            text: root.running[parent.index] == 2 ? "已最小化" : root.running[parent.index] == 1 ? "已打开" : "分屏打开";
+            color: root.running[parent.index] == 0 ? root.sub : root.blue; font-size: 14px; }
+        tap := TouchArea { clicked => { root.select(parent.index); } }
+    }
+}

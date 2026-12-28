@@ -1,0 +1,308 @@
+component SourceButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> light;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> back;
+    in property <bool> enabled: true;
+    callback hit();
+    height: 45px;
+    border-radius: 13px;
+    background: pad.pressed ? #d03453 : primary ? (danger ? #dc3045 : #ee3e60)
+        : light ? #eeeef4 : #383847;
+    private property <color> ink: pad.pressed || primary ? white
+        : danger ? (light ? #c41f3d : #ff8095) : light ? #232433 : #f6f6fb;
+    opacity: enabled ? 1 : 0.46;
+    if root.back : Path {
+        x: 13px; y: (parent.height - 18px)/2; width: 12px; height: 18px;
+        viewbox-width: 12; viewbox-height: 18; stroke-width: 2px;
+        stroke: root.ink; commands: "M10 2L3 9L10 16";
+    }
+    Text {
+        x: root.back ? 14px : 0px; width: parent.width - self.x;
+        text: root.label; font-size: 16px; font-weight: 600; color: root.ink;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    pad := TouchArea { enabled: root.enabled; clicked => { root.hit(); } }
+}
+
+component SourceMark inherits Rectangle {
+    in property <bool> local;
+    in property <bool> light;
+    in property <bool> small;
+    height: self.width;
+    border-radius: self.width * 0.26;
+    background: small ? (light ? #ffe4eb : #553141) : @linear-gradient(150deg,#ff926d,#ef3b64,#cf225d);
+    Path {
+        width: parent.width * 0.68; height: self.width;
+        viewbox-width: 32; viewbox-height: 32;
+        stroke: root.small ? (root.light ? #d8284c : #ff85a0) : white;
+        stroke-width: parent.width * 0.055;
+        commands: root.local ? "M11 10L4 16L11 22M21 10L28 16L21 22M18 5L14 27"
+            : "M3 13V19M9.5 8V24M16 3V29M22.5 10V22M29 13V19";
+    }
+}
+
+export component Sources inherits Rectangle {
+    in property <bool> light;
+    in property <bool> busy;
+    in property <bool> has-qr;
+    in property <int> received;
+    in property <bool> selected;
+    in property <bool> online;
+    in property <int> mode;
+    in property <int> offset;
+    in property <int> total;
+    in property <image> qr;
+    in property <[string]> labels;
+    in property <[string]> notes;
+    in property <string> title;
+    in property <string> detail;
+    in property <string> tip;
+    in property <string> phone;
+    in property <string> origin;
+    callback action(string,int);
+
+    private property <color> fg: light ? #1e2031 : #f6f6fb;
+    private property <color> sub: light ? #686979 : #b9b9cd;
+    private property <color> paint: light ? #d52548 : #ff8096;
+    private property <color> paper: light ? #f3f3f8 : #30303d;
+    private property <bool> local: mode == 3;
+    private property <bool> library: mode >= 4 && origin == "在线曲库";
+    private property <bool> listing: mode == 1 || local;
+    private property <bool> confirming: mode == 4 || mode == 6 || mode == 7 || mode == 9 || mode == 10;
+    private property <bool> linked: mode == 5 && origin == "已关联曲库";
+    private property <bool> linkable: mode == 5 && (linked || origin == "仅解析" || origin == "个人目录");
+    private property <string> heading: mode == 1 ? "自定义源" : mode == 2 ? "在线导入"
+        : local ? "本地导入" : mode == 4 ? "导入预览" : mode == 5 ? "音源详情"
+        : mode == 6 ? "确认删除" : mode == 8 ? "关联曲库"
+        : mode == 9 ? "确认关联" : mode == 10 ? "解除关联" : "确认更新";
+    private property <string> hint: mode == 1 ? (total > 0 ? "已导入 " + total + " 个音源，轻点查看详情" : "管理个人曲库使用的音源")
+        : local ? "从收件箱选择 .js 文件，轻点查看脚本信息"
+        : mode == 2 ? "扫码发送曲库或 JS 脚本直链    ·    轻点二维码放大"
+        : mode == 8 ? "扫码发送 M3U、M3U8 或 JSON 曲库直链    ·    轻点二维码放大"
+        : mode == 9 ? "请核对音源名称、曲库域名与曲目数量"
+        : mode == 10 ? "请确认要解除关联的曲库"
+        : mode == 4 ? "请核对音源名称与来源"
+        : mode == 5 ? (selected ? "当前音源已启用" : "此音源尚未启用")
+        : mode == 6 ? "删除后，需要重新导入才能使用" : "请核对新版本信息，再确认更新";
+
+    clip: true;
+    TouchArea { }
+    SourceButton {
+        x: 0; y: 1px; width: 88px; light: root.light; back: !root.busy || root.confirming;
+        label: self.back ? "返回" : "取消"; hit => { root.action("src-back",0); }
+    }
+    Text {
+        x: 104px; y: 1px; height: 45px; width: 115px; color: root.fg;
+        text: root.heading; font-size: 22px; font-weight: 700; vertical-alignment: center;
+    }
+    if root.mode == 1 : SourceButton {
+        x: parent.width - 225px; y: 1px; width: 108px; light: root.light; enabled: !root.busy;
+        label: "本地导入"; hit => { root.action("src-local",0); }
+    }
+    if root.listing : SourceButton {
+        x: parent.width - 108px; y: 1px; width: 108px; primary: true; enabled: !root.busy;
+        label: root.local ? "传入脚本" : "在线导入";
+        hit => { root.action(root.local ? "src-inbox" : "src-online",0); }
+    }
+    Text {
+        x: 5px; y: 54px; width: parent.width - 10px; height: 45px;
+        font-size: 15px; wrap: word-wrap; overflow: elide;
+        vertical-alignment: root.tip == "" ? center : top;
+        color: root.tip != "" || root.busy ? root.paint : root.sub;
+        text: root.tip != "" ? root.tip : root.busy ? "正在处理…" : root.hint;
+    }
+
+    if root.listing && root.total == 0 && !root.busy : Rectangle {
+        y: 163px; height: 295px;
+        SourceMark { y: 17px; width: 78px; local: root.local; }
+        Text {
+            y: 117px; height: 38px; horizontal-alignment: center; vertical-alignment: center;
+            font-size: 21px; font-weight: 700; color: root.fg;
+            text: root.local ? "收件箱里还没有脚本" : "还没有自定义源";
+        }
+        Text {
+            y: 160px; height: 63px; width: parent.width - 26px;
+            font-size: 16px; color: root.sub; horizontal-alignment: center; wrap: word-wrap;
+            text: root.local ? "轻点「传入脚本」，用手机发送 .js 文件。\n请使用 UTF-8 编码，大小不超过 512 KiB。"
+                : "点「在线导入」，发送个人曲库或脚本链接。\n导入前请核对音源能力。";
+        }
+    }
+    if root.listing && root.total > 0 : Rectangle {
+        y: 104px; height: 483px;
+        for name[i] in root.labels : Rectangle {
+            visible: i < 5;
+            y: i * 82px; height: 74px; border-radius: 15px;
+            background: row.pressed ? (root.light ? #ffe1e9 : #523242) : root.paper;
+            SourceMark { x: 14px; width: 43px; small: true; light: root.light; local: root.local; }
+            Text {
+                x: 71px; y: 10px; width: parent.width - 115px; height: 28px;
+                font-size: 17px; font-weight: 600; color: root.fg; text: name; overflow: elide; vertical-alignment: center;
+            }
+            Text {
+                x: 71px; y: 38px; width: parent.width - 115px; height: 24px;
+                font-size: 14px; color: root.sub; overflow: elide; vertical-alignment: center;
+                text: i < root.notes.length ? root.notes[i] : "";
+            }
+            Path {
+                x: parent.width - 29px; y: 28px; width: 12px; height: 18px;
+                viewbox-width: 12; viewbox-height: 18; stroke: root.sub; stroke-width: 2px;
+                commands: "M2 2L9 9L2 16";
+            }
+            row := TouchArea {
+                enabled: !root.busy && i < 5 && root.offset + i < root.total;
+                clicked => { root.action("src-row",root.offset + i); }
+            }
+        }
+        if root.total > 5 : Rectangle {
+            y: 433px; height: 45px;
+            SourceButton {
+                x: 0; width: 103px; label: "上一页"; light: root.light;
+                enabled: !root.busy && root.offset > 0; hit => { root.action("src-page",-1); }
+            }
+            Text {
+                text: (root.offset / 5 + 1) + " / " + ceil(root.total / 5);
+                color: root.sub; font-size: 15px; horizontal-alignment: center;
+            }
+            SourceButton {
+                x: parent.width - 103px; width: 103px; label: "下一页"; light: root.light;
+                enabled: !root.busy && root.offset + 5 < root.total; hit => { root.action("src-page",1); }
+            }
+        }
+    }
+
+    if root.mode == 2 || root.mode == 8 : Rectangle {
+        y: 105px; height: 480px;
+        Rectangle {
+            y: 0; width: 230px; height: self.width; border-radius: 17px;
+            background: root.has-qr ? white : root.paper;
+            if root.has-qr : Image {
+                source: root.qr; width: 220px; height: self.width; image-rendering: pixelated;
+            }
+            if root.has-qr : TouchArea { clicked => { root.action("src-zoom",1); } }
+            if !root.has-qr : Text {
+                font-size: 15px; color: root.sub; horizontal-alignment: center;
+                text: root.phone == "" ? "等待手机键盘连接" : "用手机打开下方地址";
+            }
+        }
+        Text {
+            y: 234px; height: 32px; width: parent.width - 16px; text: root.phone;
+            font-size: 16px; color: root.fg; horizontal-alignment: center; overflow: elide;
+        }
+        Rectangle {
+            y: 273px; height: 56px; border-radius: 14px; background: root.paper;
+            Text {
+                x: 17px; width: parent.width - 105px; overflow: elide; font-size: 16px;
+                text: root.origin != "" ? "已收到    " + root.origin : root.received > 0 ?
+                    "已收到 " + root.received + " 个字符，请检查格式" : "等待手机发送链接";
+                color: root.received == 0 ? root.sub : root.origin == "" ? root.paint : root.fg;
+            }
+            Rectangle {
+                x: parent.width - 78px; width: 78px;
+                Text {
+                    text: "清空"; horizontal-alignment: center; font-size: 16px;
+                    color: clear.pressed ? root.fg : clear.enabled ? root.paint : root.sub;
+                }
+                clear := TouchArea {
+                    enabled: !root.busy && root.received > 0;
+                    clicked => { root.action("src-clear",0); }
+                }
+            }
+        }
+        SourceButton {
+            y: 355px; width: 198px; height: 49px; label: root.mode == 8 ? "检查曲库" : "检查音源"; primary: true;
+            enabled: !root.busy && root.origin != ""; hit => { root.action("src-check",0); }
+        }
+        Text {
+            y: 420px; height: 42px; width: parent.width - 12px; horizontal-alignment: center;
+            color: root.sub; font-size: 14px; wrap: word-wrap;
+            text: "连接同一网络，用手机相机扫码或在浏览器输入上方地址。";
+        }
+    }
+
+    if root.confirming || root.mode == 5 : Rectangle {
+        y: 104px; height: 483px;
+        Rectangle {
+            y: 0; height: 302px; border-radius: 18px; background: root.paper;
+            SourceMark { x: 21px; y: 20px; width: 56px; }
+            Text {
+                x: 94px; y: 18px; width: parent.width - 117px; height: 33px;
+                color: root.fg; font-size: 20px; font-weight: 700; text: root.title; overflow: elide; vertical-alignment: center;
+            }
+            Text {
+                x: 94px; y: 52px; width: parent.width - 117px; height: 25px;
+                color: root.sub; font-size: 14px; vertical-alignment: center;
+                text: root.origin + (root.library ? "   ·   可搜索点播"
+                    : root.online ? "   ·   在线脚本" : "   ·   本地脚本");
+            }
+            Rectangle { x: 21px; y: 95px; width: parent.width - 42px; height: 1px;
+                background: root.light ? #dcdce7 : #474755; }
+            Text {
+                x: 22px; y: 112px; width: parent.width - 44px; height: 175px;
+                font-size: 16px; color: root.fg; text: root.detail;
+                wrap: word-wrap; overflow: elide;
+            }
+        }
+        if !root.linkable : Text {
+            x: 6px; y: 321px; width: parent.width - 12px; height: 67px;
+            color: root.mode == 6 || root.mode == 10 ? root.paint : root.sub; font-size: 16px;
+            wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
+            text: root.mode == 4 ? "确认导入后，请手动启用此音源。"
+                : root.mode == 6 ? "确定要从自定义源中删除此音源吗？"
+                : root.mode == 7 ? (root.library ? "确认后更新目录信息，保留启用状态。" : "更新后，新版本将替换现有脚本。")
+                : root.mode == 9 ? "确认后使用这个目录，并替换此脚本原有关联。"
+                : root.mode == 10 ? "确定要解除此脚本与曲库的关联吗？"
+                : root.library ? "点「刷新目录」可检查曲库连接和最新曲目数量。"
+                : root.online ? "可通过原链接检查此脚本的新版本。"
+                : "此脚本没有更新链接，请从收件箱选择新版本手动更新。";
+        }
+        if root.linkable : Rectangle {
+            y: 330px; height: 49px;
+            SourceButton {
+                x: 0; width: root.linked ? (parent.width - 12px)/2 : parent.width; height: parent.height;
+                label: root.linked ? "更换曲库" : "关联曲库"; light: root.light;
+                enabled: !root.busy; hit => { root.action("src-bind",0); }
+            }
+            if root.linked : SourceButton {
+                x: (parent.width + 12px)/2; width: (parent.width - 12px)/2; height: parent.height;
+                label: "解除关联"; light: root.light; danger: true;
+                enabled: !root.busy; hit => { root.action("src-unbind",0); }
+            }
+        }
+        if root.confirming : Rectangle {
+            y: 419px; height: 50px;
+            SourceButton {
+                x: 0; width: (parent.width - 12px)/2; height: parent.height;
+                label: "取消"; light: root.light; hit => { root.action("src-back",0); }
+            }
+            SourceButton {
+                x: (parent.width + 12px)/2; width: (parent.width - 12px)/2; height: parent.height;
+                label: root.mode == 4 ? "确认导入" : root.mode == 6 ? "确认删除"
+                    : root.mode == 9 ? "确认关联" : root.mode == 10 ? "解除关联" : "确认更新";
+                danger: root.mode == 6 || root.mode == 10; primary: true; enabled: !root.busy;
+                hit => { root.action(root.mode == 4 ? "src-commit" : "src-confirm",0); }
+            }
+        }
+        if root.mode == 5 : Rectangle {
+            y: 419px; height: 50px;
+            private property <length> cell: (self.width - 24px)/3;
+            SourceButton {
+                x: 0; width: parent.cell; height: parent.height;
+                light: root.light; label: "删除"; danger: true; enabled: !root.busy;
+                hit => { root.action("src-delete",0); }
+            }
+            SourceButton {
+                x: parent.cell + 12px; width: parent.cell; height: parent.height;
+                light: root.light; label: root.library ? "刷新目录" : root.online ? "检查更新" : "本地更新"; enabled: !root.busy;
+                hit => { root.action(root.online ? "src-update" : "src-local",0); }
+            }
+            SourceButton {
+                x: 2 * (parent.cell + 12px); width: parent.cell; height: parent.height;
+                light: root.light; label: root.selected ? "停用" : root.origin == "个人目录" ? "启用点播" : "启用";
+                primary: !root.selected; enabled: !root.busy;
+                hit => { root.action("src-toggle",0); }
+            }
+        }
+    }
+}

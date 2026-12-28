@@ -1,0 +1,246 @@
+export struct Tile {
+    tab: int, name: string, detail: string, space: int, hidden: bool,
+    preview: image, ready: bool, key: int,
+}
+
+component AppIcon inherits Image {
+    in property <int> tab;
+    private property <[image]> art: [
+        @image-url("assets/activity.png"), @image-url("assets/video.png"),
+        @image-url("assets/focus.png"), @image-url("assets/music.png"),
+        @image-url("assets/settings.png"), @image-url("assets/apps.png"),
+        @image-url("assets/inbox.png"), @image-url("assets/home.png"),
+        @image-url("assets/douyin.png")];
+    source: root.art[root.tab]; image-fit: contain;
+}
+
+component Sheet inherits Rectangle {
+    in property <bool> light;
+    in property <bool> motion: true;
+    out property <color> panel: light ? #f3f6fc : #1c2232;
+    out property <color> ink: light ? #17253e : #f6f8ff;
+    out property <color> sub: light ? #566782 : #bdc8dc;
+    out property <color> edge: light ? #ccd6e8 : #455168;
+}
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> light;
+    in property <bool> on;
+    callback hit;
+    horizontal-stretch: 1;
+    background: pad.pressed ? #155dbf : root.on ? #216ee3 : root.light ? #e1e8f5 : #333d53;
+    border-radius: 12px;
+    Text { text: root.label; color: root.light && !pad.pressed && !root.on ? #233959 : white;
+        font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+    pad := TouchArea { clicked => { root.hit(); } }
+}
+
+// Small schematic spaces, never snapshots of a desktop or a private window.
+component Space inherits Rectangle {
+    in property <int> index;
+    in property <int> count;
+    in property <bool> chosen;
+    in property <bool> light;
+    callback hit;
+    horizontal-stretch: 1;
+    border-radius: 15px;
+    background: touch.pressed ? #2463c4 : chosen ? (light ? #dbeaff : #253d62) : transparent;
+    border-width: 2px; border-color: chosen ? #3384ff : transparent;
+    Rectangle {
+        x: 11px; y: (parent.height - self.height)/2; height: parent.height - 18px;
+        width: self.height * 1.55; border-radius: 8px;
+        background: root.index == 0 ? #457bca : root.index == 1 ? #685aa4 : #327d81;
+        for slot in min(root.count, 3) : Rectangle {
+            x: parent.width * (0.12 + slot * 0.12); y: parent.height * (0.1 + slot * 0.095);
+            width: parent.width * 0.55; height: parent.height * 0.47;
+            border-radius: 3px; background: #edf4ff; border-width: 1px; border-color: #17306165;
+            Rectangle { y: 3px; x: 4px; width: parent.width - 8px; height: 3px; background: #96b8ee; }
+        }
+        Rectangle { y: parent.height - 7px; width: parent.width * 0.52; height: 3px;
+            border-radius: 1.5px; background: #ffffff94; }
+    }
+    private property <length> start: 22px + (self.height - 18px) * 1.55;
+    Text { x: root.start; width: parent.width - root.start - 3px; y: parent.height/2 - 22px; height: 24px;
+        text: "桌面 " + (root.index + 1); font-size: 16px; font-weight: 600;
+        color: root.light && !touch.pressed ? #192b48 : white; }
+    Text { x: root.start; width: parent.width - root.start - 3px; y: parent.height/2 + 2px; height: 22px;
+        text: root.count > 0 ? root.count + " 个窗口" : "空闲"; font-size: 13px;
+        color: root.light && !touch.pressed ? #526584 : #c1d1e9; }
+    touch := TouchArea { clicked => { root.hit(); } }
+}
+
+export component Mission inherits Sheet {
+    in property <[Tile]> tiles;
+    in property <int> space;
+    in property <int> current;
+    in property <[int]> counts;
+    callback act(string,int);
+    callback move(int,int);
+    private property <int> cols: root.tiles.length > 4 ? 3 : 2;
+    private property <int> rows: max(1, ceil(root.tiles.length / root.cols));
+    private property <length> inset: clamp(root.width * 0.036, 22px, 54px);
+    private property <length> top: clamp(root.height * 0.126, 81px, 104px);
+    private property <length> footer: root.height < 670px ? 58px : 68px;
+    private property <length> gap: root.height < 670px ? 9px : 15px;
+    private property <length> content: root.width - 2 * root.inset;
+    private property <length> cell-w: min(490px, (root.content + root.gap) / root.cols);
+    private property <length> cell-h: min(302px, (root.height - root.top - root.footer - 24px - root.gap) / root.rows);
+    private property <length> start-y: root.top + 10px +
+        (root.height - root.top - root.footer - 22px - root.rows * root.cell-h + root.gap) / 2;
+    TouchArea { clicked => { root.act("dismiss",0); } }
+    Rectangle {
+        x: root.inset; y: 9px; width: root.content; height: root.top;
+        background: root.panel; border-radius: 22px; border-width: 1px; border-color: root.edge;
+        Text { x: 24px; width: 144px; text: "调度中心"; color: root.ink; font-size: 23px; font-weight: 700; vertical-alignment: center; }
+        HorizontalLayout {
+            width: min(639px, parent.width - 294px); x: (parent.width - self.width)/2 + 12px;
+            y: 8px; height: parent.height - 16px; spacing: 7px;
+            for n[i] in root.counts : Space {
+                count: n; index: i; chosen: root.space == i; light: root.light;
+                hit => { root.act("space",i); }
+            }
+        }
+        Chip { x: parent.width - 109px; width: 90px; height: 46px; on: true;
+            label: "完成"; hit => { root.act("dismiss",0); } }
+    }
+    if root.tiles.length == 0 : Rectangle {
+        width: 376px; height: min(242px,root.cell-h - 12px);
+        background: root.panel; border-radius: 25px; border-color: root.edge; border-width: 1px;
+        AppIcon { tab: 5; y: 24px; width: 78px; height: 78px; }
+        Text { y: 111px; height: 36px; text: "还没有打开的窗口"; font-size: 19px;
+            color: root.ink; font-weight: 600; horizontal-alignment: center; }
+        Chip { y: 164px; width: 148px; height: 48px; on: true; label: "打开启动台"; hit => { root.act("go",5); } }
+    }
+    for t[i] in root.tiles : Rectangle {
+        // Centre every row independently. A partially filled row retains full-size cards.
+        private property <int> line-index: floor(i / root.cols);
+        private property <int> count: min(root.cols, root.tiles.length - self.line-index * root.cols);
+        x: (root.width - self.count * root.cell-w + root.gap)/2 + mod(i,root.cols) * root.cell-w;
+        y: root.start-y + self.line-index * root.cell-h;
+        width: root.cell-w - root.gap; height: root.cell-h - root.gap;
+        private property <bool> selected: root.current == t.tab;
+        private property <bool> compact: self.height < 151px;
+        private property <length> bar: self.compact ? 43px : 50px;
+        private property <[color]> tint: root.light ?
+            [#d6edea,#f3dce5,#faebd9,#e8e2f5,#e2eafa,#d4e6fe,#d9edf8,#d6e6fa,#e1dff1] :
+            [#203c43,#493047,#473935,#373453,#36435b,#283f64,#23495c,#263d57,#37314d];
+        background: surface.pressed ? (root.light ? #cee3ff : #29416b) : root.panel;
+        border-radius: 18px; border-width: self.selected ? 3px : 1px;
+        border-color: self.selected ? #4699ff : root.edge;
+        Rectangle {
+            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - parent.bar - 6px;
+            border-radius: 12px; background: parent.tint[t.tab]; clip: true;
+            private property <bool> extra: !t.ready && t.detail != "" && t.detail != t.name
+                && (t.tab == 0 || t.tab == 2 || t.tab == 4 || t.tab == 7) && self.height >= 108px;
+            if t.ready : Image { source: t.preview; width: 100%; height: 100%; image-fit: cover; }
+            if !t.ready : AppIcon {
+                tab: t.tab; width: min(parent.height * 0.57,96px); height: self.width;
+                y: (parent.height - self.height)/2 - (parent.extra ? 12px : 0px)
+                    + (root.motion && surface.pressed ? 2px : 0px);
+            }
+            if self.extra : Text {
+                x: 8px; width: parent.width - 16px; height: 22px; y: parent.height - 29px;
+                text: t.detail; font-size: 14px; color: root.sub; overflow: elide; horizontal-alignment: center;
+            }
+            if t.hidden : Rectangle {
+                x: 7px; y: 7px; height: 24px; width: 72px;
+                background: #161f36da; border-radius: 8px;
+                Text { text: "已最小化"; color: white; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        Text { x: 15px; y: parent.height - parent.bar; width: parent.width - 161px; height: parent.bar;
+            text: t.name; color: root.ink; font-size: 16px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+        surface := TouchArea { clicked => { root.act("go", t.tab); } }
+        TouchArea {
+            x: parent.width - 51px; y: 2px; width: 49px; height: 47px;
+            Rectangle { width: 29px; height: 29px; border-radius: 15px;
+                background: parent.pressed ? #ec4c48 : #172038bd;
+                Text { text: "×"; color: white; font-size: 21px; vertical-alignment: center; horizontal-alignment: center; }
+            }
+            clicked => { root.act("close",t.tab); }
+        }
+        Rectangle {
+            x: parent.width - 137px; y: parent.height - parent.bar; height: parent.bar; width: 126px;
+            Rectangle { height: 32px; border-radius: 10px; background: root.light ? #e1e7f3 : #323c50; }
+            for n in [0,1,2] : TouchArea {
+                x: n * 42px; width: 42px;
+                Rectangle { width: 40px; height: 30px; border-radius: 9px;
+                    background: parent.pressed ? #185fbf : n == t.space ? #2373e8 : transparent; }
+                Text { text: "" + (n + 1); color: n == t.space || parent.pressed ? white : root.sub;
+                    font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+                clicked => { root.move(t.tab,n); }
+            }
+        }
+    }
+    Rectangle {
+        x: root.inset; y: parent.height - self.height - 12px; width: root.content; height: root.footer;
+        background: root.panel; border-radius: 19px; border-color: root.edge; border-width: 1px;
+        Text { x: 22px; width: parent.width - 575px; text: root.tiles.length == 0 ? "选择桌面或分屏组合" : "轻点数字可将窗口移至其他桌面";
+            vertical-alignment: center; color: root.sub; font-size: 15px; overflow: elide; }
+        HorizontalLayout {
+            x: parent.width - 544px; width: 532px; height: 44px; y: (parent.height - self.height)/2; spacing: 9px;
+            Chip { label: "B 站 + 抖音"; light: root.light; hit => { root.act("pair",1); } }
+            Chip { label: "监视器 + 设置"; light: root.light; hit => { root.act("pair",0); } }
+            Chip { label: "显示桌面"; light: root.light; hit => { root.act("home",0); } }
+        }
+    }
+}
+
+export component Spotlight inherits Sheet {
+    in property <[Tile]> results;
+    in property <bool> keys;
+    in-out property <string> query;
+    callback act(string,int);
+    private property <length> line-height: clamp((root.height - 195px) / 6, 51px, 68px);
+    TouchArea { clicked => { root.act("dismiss",0); } }
+    Rectangle {
+        // Keep the field under the finger when a query changes the number of results.
+        x: (parent.width - self.width)/2; y: clamp((parent.height - 157px - 6 * root.line-height)*0.31, 10px, 96px);
+        width: min(704px, parent.width - 64px);
+        height: 143px + max(2,root.results.length) * root.line-height + 14px;
+        background: root.panel; border-radius: 25px; border-color: root.edge; border-width: 1px;
+        TouchArea { }
+        Rectangle {
+            x: 14px; y: 14px; width: parent.width - 28px; height: 65px;
+            background: root.light ? white : #111827; border-radius: 15px;
+            Rectangle { x: 20px; y: 20px; width: 19px; height: 19px; border-radius: 10px; border-width: 2.5px; border-color: root.sub; }
+            Path { x: 36px; y: 36px; width: 9px; height: 9px; commands: "M 0 0 L 9 9"; stroke: root.sub; stroke-width: 2.5px; }
+            if root.query == "" : Text { x: 60px; width: parent.width - 250px; text: "搜索应用和设置"; color: root.sub;
+                font-size: 22px; vertical-alignment: center; overflow: elide; }
+            field := TextInput {
+                x: 60px; width: parent.width - 250px; height: parent.height;
+                text <=> root.query; color: root.ink; font-size: 22px; vertical-alignment: center;
+                single-line: true;
+                accepted => { if root.results.length > 0 { root.act("result",root.results[0].key); } }
+            }
+            Chip { x: parent.width - 178px; width: 80px; height: 44px; label: root.keys ? "收起" : "键盘"; light: root.light;
+                hit => { root.act("keyboard",0); } }
+            Chip { x: parent.width - 91px; width: 80px; height: 44px; label: root.query == "" ? "完成" : "清除"; light: root.light;
+                hit => { if root.query == "" { root.act("dismiss",0); } else { root.query = ""; field.focus(); } } }
+        }
+        HorizontalLayout {
+            x: 16px; y: 89px; height: 42px; width: parent.width - 32px; spacing: 8px;
+            for q in ["蓝牙","设置","视频","音乐","壁纸","时钟"] : Chip {
+                label: q; light: root.light; on: root.query == q; hit => { root.query = q; field.focus(); }
+            }
+        }
+        for t[i] in root.results : Rectangle {
+            x: 14px; y: 143px + root.line-height * i; height: root.line-height - 3px; width: parent.width - 28px;
+            background: row.pressed ? #155dbf : i == 0 ? #216ee3 : transparent; border-radius: 13px;
+            AppIcon { tab: t.tab; x: 13px; width: min(44px,parent.height - 8px); height: self.width;
+                y: (parent.height - self.height)/2 + (root.motion && row.pressed ? 2px : 0px); }
+            Text { x: 70px; width: parent.width - 316px; text: t.name; font-size: 18px; font-weight: 600;
+                color: i == 0 || row.pressed ? white : root.ink; vertical-alignment: center; overflow: elide; }
+            Text { x: parent.width - 230px; width: 212px; text: t.detail == "打开" && i > 0 ? "" : t.detail;
+                color: i == 0 || row.pressed ? #f0f6ff : root.sub;
+                font-size: 14px; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+            row := TouchArea { clicked => { root.act("result",t.key); } }
+        }
+        if root.results.length == 0 : Text {
+            y: 143px; height: 2 * root.line-height; text: "未找到匹配的应用或设置";
+            color: root.sub; horizontal-alignment: center; vertical-alignment: center; font-size: 17px;
+        }
+    }
+    init => { field.focus(); }
+}
