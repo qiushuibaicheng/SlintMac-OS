@@ -36,6 +36,8 @@ node_modules/
 /rkstage
 /rime_query
 /rkcomp
+/rkgpu_disc
+/bench_gpu_dma
 /bt_output
 /gestures
 /rkplay

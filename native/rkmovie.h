@@ -3,14 +3,24 @@
 #include "lyric_paths.h"
 enum { MV_TOP=256, MV_H=830, MV_W=WORD_W, MV_PX=MV_W*MV_H };
 typedef struct { float x,y,w,h; int row; } MVBox;
+typedef struct {
+    unsigned tint;
+    int level;
+    float fade;
+    uint32_t ink[256];
+} MVPalette;
 static struct {
     int on,id,world;
     int ready,active,brightness[2];
     float strength[2];
     uint64_t dirty[2][(MV_H+15)/16];
+    // One bit per 16-pixel span containing any nonzero coverage. A fade
+    // only changes those spans, plus the old foreground on this buffer.
+    uint64_t coverage[9][MV_H];
     unsigned char scenes[9][MV_PX];
     const unsigned char *plate;
     MVBox glyph[HOPS];
+    MVPalette palette[3][2];
 } movie;
 // The offscreen benchmark may also read its own private copy. Production
 // always calls mv_load() with root as the only accepted owner.
@@ -30,6 +40,13 @@ static void mv_load_for_owner(uid_t owner){
                 unsigned off=mv_offsets[j],bytes=mv_offsets[j+1]-off;
                 if(ZSTD_decompress(movie.scenes[j],MV_PX,p+off,bytes)!=MV_PX)
                     memset(movie.scenes[j],0,MV_PX);
+                for(int y=0;y<MV_H;y++){
+                    const uint8_t *row=movie.scenes[j]+y*MV_W;
+                    uint64_t spans=0;
+                    for(int x=0;x<MV_W;x+=16)
+                        if(vmaxvq_u8(vld1q_u8(row+x)))spans|=1ULL<<(x/16);
+                    movie.coverage[j][y]=spans;
+                }
             }
             movie.ready=1;
         }
@@ -136,7 +153,9 @@ static inline void mv_damage(int x,int y,int w,int h){
 static void mv_sky(Surface *s,int level,float t,float fade){
     unsigned fog[256],tint=mv_tint(36);
     int side=movie.active;
-    int all=!fx.drawn[side] || level!=movie.brightness[side] || movie.strength[side]!=fade;
+    int all=!fx.drawn[side] || level!=movie.brightness[side] || movie.strength[side]<0;
+    int fading=movie.strength[side]!=fade;
+    const uint64_t *coverage=movie.coverage[movie.world];
     movie.brightness[side]=level;movie.strength[side]=fade;
     for(int i=0;i<256;i++)fog[i]=music_color(tint,(int)(i*fade*.84f),level);
     const uint32x4_t blank=vdupq_n_u32(fog[0]);
@@ -148,9 +167,10 @@ static void mv_sky(Surface *s,int level,float t,float fade){
         for(int y=j*16;y<end;y++){
             uint32_t *out=mv_line(s,y);
             const unsigned char *p=movie.plate+y*MV_W;
-            for(uint64_t todo=tiles;todo;todo&=todo-1){
+            uint64_t ink=coverage[y];
+            for(uint64_t todo=tiles|(fading?ink:0);todo;todo&=todo-1){
                 int x=16*__builtin_ctzll(todo);
-                if(!vmaxvq_u8(vld1q_u8(p+x))){
+                if(!(ink & (todo & -todo))){
                     for(int k=0;k<16;k+=4)vst1q_u32(out+x+k,blank);
                 }else{
                     for(int k=x;k<x+16;k++)out[k]=fog[p[k]];
@@ -165,12 +185,17 @@ static void mv_sky(Surface *s,int level,float t,float fade){
         int x=55+((k*179+world*37)%619)+(int)(18*sinf(phase));
         int y=65+((k*97+world*109)%694)+(int)(30*cosf(phase));
         int a=(int)(fade*(88+76*sinf(phase*3.5f)));
-        mv_damage(x-9,y-9,19,19);
-        if(k%8==2)starlight(s,SONG_X+x,MV_TOP+y,5+(k%4),a,level);
-        else if(world==6){
+        if(k%8==2){
+            mv_damage(x-7,y-7,15,15);
+            starlight(s,SONG_X+x,MV_TOP+y,5+(k%4),a,level);
+        }else if(world==6){
+            mv_damage(x-6,y-4,13,9);
+            uint32_t c=music_color(0xffcbd4,a,level);
+            float drift=cosf(phase);
             for(int j=-4;j<=4;j++)for(int h=-2;h<=2;h++)if(j*j+4*h*h<=17)
-                mv_line(s,y+j)[x+h+(int)(j*cosf(phase))]=music_color(0xffcbd4,a,level);
+                mv_line(s,y+j)[x+h+(int)(j*drift)]=c;
         }else{
+            mv_damage(x,y,2,2);
             uint32_t c=music_color(tint,a,level);
             mv_line(s,y)[x]=mv_line(s,y+1)[x]=c;
             if(k%3)mv_line(s,y)[x+1]=mv_line(s,y+1)[x+1]=c;
@@ -198,37 +223,57 @@ static void mv_ink(Surface *s,const MVBox *b,int i,float light,float fade,int le
     if(w<1 || h<1 || w>204 || h>204 || fade<=.005f)return;
     float x0=b->x-.5f*b->w, y0=b->y-.5f*b->h;
     int left=(int)floorf(x0),top=(int)floorf(y0);
-    int sx[206],mix[206];
+    int sx[206],next[206],mix[206];
     int edge=light>.33f?4:2;
     if(left<1||left+w+edge+2>=MV_W||top<1||top+h+edge+2>=MV_H)return;
     mv_damage(left,top,w+edge+1,h+edge+1);
-    uint32_t ink[256];
     unsigned tint=mv_tint((int)(96+159*light));
-    for(int a=0;a<256;a++){
-        // Steepen the anti-aliased edge slightly during enlargement.
-        int alpha=w>sw+12?(a<32?0:a>223?255:(a-32)*255/191):a;
-        ink[a]=music_color(tint,(int)(alpha*fade),level);
+    // Sung, active and waiting glyphs share these tables after entry.
+    // Validate the exact inputs even when two glyphs use the same slot.
+    int sharp=w>sw+12;
+    MVPalette *palette=&movie.palette[light>.33f?2:light>.1f?1:0][sharp];
+    uint32_t *ink=palette->ink;
+    if(palette->tint!=tint || palette->level!=level || palette->fade!=fade){
+        palette->tint=tint;palette->level=level;palette->fade=fade;
+        for(int a=0;a<256;a++){
+            int alpha=sharp?(a<32?0:a>223?255:(a-32)*255/191):a;
+            ink[a]=music_color(tint,(int)(alpha*fade),level);
+        }
     }
     for(int x=0;x<=w;x++){
         float u=(x+left+.5f-x0)*sw/b->w;
         int px=(int)mv_limit((u-.5f)*256,0,(sw-1)*256);
         sx[x]=px>>8;mix[x]=px&255;
+        next[x]=sx[x]+1<sw?sx[x]+1:sx[x];
     }
     uint32_t shadow=music_color(0x101324,(int)(156*fade),level);
     uint32_t glint=music_color(mv_tint(0),(int)(118*fade),level);
+    // Two adjacent source rows suffice for bilinear filtering. Keep the
+    // full 8-bit fraction (255*256 fits in uint16_t), rounding only after
+    // the vertical blend. Reuse each row across all enlarged scanlines.
+    uint16_t rows[2][206];
+    int cached[2]={-1,-1};
     for(int y=0;y<=h;y++){
         float v=(y+top+.5f-y0)*sh/b->h;
         int py=(int)mv_limit((v-.5f)*256,0,(sh-1)*256);
         int f=py&255;
-        const unsigned char *p=base+(py>>8)*WORD_W;
-        const unsigned char *r=p+((py>>8)+1<sh?WORD_W:0);
+        int sy=py>>8,sy1=sy+1<sh?sy+1:sy;
+        for(int row=sy;row<=sy1;row++){
+            int slot=row&1;
+            if(cached[slot]==row)continue;
+            cached[slot]=row;
+            const unsigned char *p=base+row*WORD_W;
+            uint16_t *line=rows[slot];
+            for(int x=0;x<=w;x++){
+                int a=p[sx[x]];
+                line[x]=(a<<8)+(p[next[x]]-a)*mix[x];
+            }
+        }
+        const uint16_t *u=rows[sy&1],*v1=rows[sy1&1];
         uint32_t *dst=mv_line(s,top+y)+left;
         uint32_t *low=mv_line(s,top+y+edge)+left;
         for(int x=0;x<=w;x++){
-            int a=sx[x],b1=a+1<sw?a+1:a,m=mix[x];
-            int u=p[a]*(256-m)+p[b1]*m;
-            int v1=r[a]*(256-m)+r[b1]*m;
-            int k=(u*(256-f)+v1*f+32768)>>16;
+            int k=(u[x]*(256-f)+v1[x]*f+32768)>>16;
             if(k>128){
                 low[x+edge]=shadow;
                 if(edge==4)low[x+2]=glint;

@@ -88,6 +88,14 @@ def main():
         if not packaged(INSTALL / name, executable=True)
     ] + [name for name in ABI if not packaged(INSTALL / "rk-lib" / name)])
     report("独立合成器", [] if packaged(INSTALL / "rkcomp", executable=True) else ["rkcomp"])
+    report("可选 GPU 唱片", [
+        name for name, ok in (
+            ("rkgpu_disc", packaged(INSTALL / "rkgpu_disc", executable=True)),
+            ("/dev/dri/renderD129", Path("/dev/dri/renderD129").is_char_device()),
+            ("/dev/dma_heap/system", Path("/dev/dma_heap/system").is_char_device()),
+            ("setpriv", shutil.which("setpriv")),
+        ) if not ok
+    ])
     report("远岬壁纸", (name for name in ("assets/horizon.png", "assets/horizon.svg")
                       if not packaged(INSTALL / name)))
     report("可选离线拼音", (p.name for p in (INSTALL / "rime_engine.py", INSTALL / "rime_query",

@@ -10,7 +10,8 @@ import zipfile
 
 from source_check import ROOT, regular, verify
 
-NATIVE = ("rkcomp", "music_tint.so", "rime_query")
+PROGRAMS = ("rkcomp", "rkgpu_disc", "rime_query")
+NATIVE = (*PROGRAMS, "music_tint.so")
 
 
 def native_files(directory):
@@ -50,7 +51,7 @@ def write(out, native=None, version="dev"):
                 fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
             for n, data in (files | extra).items():
                 item = tarfile.TarInfo(prefix+"/"+n)
-                item.mode = 0o755 if n.endswith(".sh") or n in ("build/native/rkcomp", "build/native/rime_query") else 0o644
+                item.mode = 0o755 if n.endswith(".sh") or (n in extra and Path(n).name in PROGRAMS) else 0o644
                 item.size = len(data)
                 tar.addfile(item, BytesIO(data))
     with sums.open("x", encoding="ascii", newline="\n") as f:

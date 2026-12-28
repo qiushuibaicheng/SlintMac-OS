@@ -1,6 +1,6 @@
 # 构建、设备适配与性能验证
 
-以下命令从仓库根目录执行，适用于当前主分支。使用已发布的 v0.1.0 请参阅[该版本的说明](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。
+以下命令从仓库根目录执行，适用于 v0.2.0 和当前主分支。使用已发布的 v0.1.0 请参阅[该版本的说明](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。
 
 - [参考设备与环境](#参考设备与环境)
 - [在 ARM64 Linux 构建合成器](#在-arm64-linux-构建合成器)
@@ -64,6 +64,26 @@ npm --prefix tools/lyric-mv ci --ignore-scripts
 node tools/lyric-mv/build_horizon.cjs
 node tools/lyric-mv/build_horizon.cjs --check
 ```
+
+### GPU 唱片与离屏验证
+
+`rkcomp` 和 `rkstage` 共用[异步调度](../native/rkdisc_async.h)。独立的 [GLES 进程](../native/rkgpu_disc.c)只在沉浸播放时工作，使用两块 416 × 544 的 DMA-BUF 和只读封面，最多保留一个未完成请求。首次绘制、亮度改变或结果迟到时由 CPU 绘制。若启动失败或进程中断，当前播放继续使用 CPU。
+
+在 Noble 上构建辅助程序需要 GBM、EGL 和 GLES2 头文件，可使用 `libgbm-dev`、`libegl-dev`、`libgles-dev`。仅编译这个组件时执行 `bash scripts/build_gpu_disc.sh ./rkgpu_disc`。默认发行构建已经包含它。
+
+参考板使用 Lima/Mali-450、`/dev/dri/renderD129` 和 `/dev/dma_heap/system`。安装时由 root 持有 `/opt/slint_os/rkgpu_disc`，权限 0755。合成器通过 `setpriv` 将渲染进程降权到 nobody 和 render 组。移植前请核对本机的渲染节点和组权限。诊断时可在设备上建立 `/run/slint-os/no-gpu-disc`，下次进入沉浸播放时禁用 GPU，删除该标记即可恢复。
+
+对比 Dock 和窗口的离屏绘制时，给脚本传入旧源码的 `native/` 路径。脚本分别验证静态、视频背景下的像素一致性，再列出耗时。编译 GPU 基准时使用普通账户和独立工作目录，仅在对 DMA heap 和渲染节点有适当访问权限的开发环境运行。
+
+```sh
+bash scripts/check_fx_offscreen.sh ../previous/native 3
+mkdir -p build/gpu
+bash scripts/build_gpu_disc.sh build/gpu/rkgpu_disc
+gcc -O3 -mcpu=cortex-a53 -fopenmp -Inative -DDISC_COMPACT benchmarks/bench_gpu_dma.c -lm -o build/gpu/bench_gpu_dma
+(cd build/gpu && OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE ./bench_gpu_dma system)
+```
+
+基准对比合成封面的像素、透明度和多档亮度，统计 GPU 绘制及缓冲读取开销。验收时区分离屏耗时和实际显示提交间隔。面板 60 Hz 的单帧预算约 16.67 ms，离屏耗时不含垂直同步和其他桌面负载。
 
 ### 合成器验证
 

@@ -26,6 +26,24 @@ static uint32_t music_color(uint32_t tint,int ink,int level){
 }
 #include "rklyrics.h"
 #include "rkmovie.h"
+#ifdef SLINT_GPU_DISC
+#include "rkdisc_async.h"
+#endif
+static void record_frame(Surface *s,int first,double angle,int mv,int side,double stamp,int moving,int level){
+#ifdef SLINT_GPU_DISC
+    int hit=disc_try(s,first,angle,moving,level);
+#ifdef DISC_CHECK
+    if(hit)disc.hits++;else disc.misses++;
+#endif
+    if(hit){
+        if(mv)mv_draw(s,side,stamp,level);
+        return;
+    }
+#else
+    (void)moving;(void)level;
+#endif
+    rec_draw(s,first,angle,mv,side,stamp);
+}
 static void words_draw(Surface *s,int side,int first,double stamp,int level){
     if(!playing.words && !playing.clear[side])return;
     if(!first && playing.settled[side])return;
@@ -134,6 +152,9 @@ static int music_packet(Motion m,int fd){
         playing.accent=(m.src.x&0xffffff)?(m.src.x&0xffffff):0xfffaff;
         solo.dim=-1;lyrics_cues(NULL);movie.on=0;
         rec_prepare(rgb);
+#ifdef SLINT_GPU_DISC
+        disc_begin(fd);
+#endif
         munmap((void *)rgb,bytes);
         playing.stamp=now();
     }
@@ -191,7 +212,7 @@ static int music_tick(void){
     int level=(100-shown_light)*65535*78/10000>>8;
     if(level!=playing.level){fx.drawn[0]=fx.drawn[1]=0;playing.level=level;}
     Surface *s=&fx.buf[side];
-    rec_draw(s,!fx.drawn[side],playing.angle,movie.on,side,stamp);
+    record_frame(s,!fx.drawn[side],playing.angle,movie.on,side,stamp,playing.moving,level);
     if(!movie.on){
         words_draw(s,side,!fx.drawn[side],stamp,level);
         lyrics_draw(s,side,stamp,level);

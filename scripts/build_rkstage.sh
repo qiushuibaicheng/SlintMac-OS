@@ -16,7 +16,7 @@ mkdir headers rk-lib
 tar xzf "$tgz" --strip-components=1 -C headers --wildcards '*/libavutil/*.h' '*/libavformat/*.h' '*/libavcodec/*.h'
 printf '#define AV_HAVE_BIGENDIAN 0\n#define AV_HAVE_FAST_UNALIGNED 1\n' > headers/libavutil/avconfig.h
 lib="$PWD/unpack/usr/lib/jellyfin-ffmpeg/lib"
-gcc -O3 -mcpu=cortex-a53 -fopenmp -pthread -DWINDOW_FX -Wall -Iheaders -I/usr/include/libdrm "$src/rkstage.c" "$src/rkdecode.c" \
+gcc -O3 -mcpu=cortex-a53 -fopenmp -pthread -DSLINT_GPU_DISC -DWINDOW_FX -Wall -Iheaders -I/usr/include/libdrm "$src/rkstage.c" "$src/rkdecode.c" \
     -L"$lib" -Wl,-rpath-link,"$lib" -lavformat -lavcodec -lavutil -ldrm -l:libzstd.so.1 -lm -o rkstage
 gcc -O3 -mcpu=cortex-a53 -fPIC -shared -Wall "$src/music_tint.c" -lm -o music_tint.so
 LD_LIBRARY_PATH="$lib" ldd ./rkstage > dependencies.txt

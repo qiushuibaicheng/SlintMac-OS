@@ -67,14 +67,19 @@ static inline int dock_coord(int fixed,int size){
     return fixed<0?0:((fixed+128)>>8)>max?max:(fixed+128)>>8;
 }
 
-static void dock_layout(DockSprite *d,int i,int focal,int left,int right){
+typedef struct {float x,y,side;} DockShape;
+static inline DockShape dock_shape(int i,int focal){
     float center=1024.f+(i-4)*154.8f;
     float distance=(center-focal)/154.8f;
     float a=fabsf(distance), w=fmaxf(0,1-a/1.55f);
     float swell=37.8f*w*w*(3-2*w);
     float shift=fminf(1,fmaxf(-1,distance))*fminf(1,fmaxf(0,2.1f-a))*18.f;
     float side=120.6f+swell;
-    float x=center+shift-.5f*side,y=1370.4f-1.42f*swell;
+    return (DockShape){center+shift-.5f*side,1370.4f-1.42f*swell,side};
+}
+
+static void dock_layout(DockSprite *d,int i,DockShape shape,int left,int right){
+    float x=shape.x,y=shape.y,side=shape.side;
     int origin=(int)x&~3,x0=origin,x1=((int)ceilf(x+side)+3)&~3;
     if(x0<left)x0=left;
     if(x1>right)x1=right;
@@ -149,21 +154,37 @@ static void dock_draw(Surface *s,int first,int focal,int light){
     if(focal<327)focal=327;
     if(focal>1721)focal=1721;
     first|=history[slot].s!=s || history[slot].level!=level;
-    int left=DK_LEFT,right=DK_RIGHT;
+    DockShape shapes[DK_COUNT];
+    for(int i=0;i<DK_COUNT;i++)shapes[i]=dock_shape(i,focal);
+    int left=DK_LEFT,right=DK_RIGHT,top=DK_TOP,bottom=DK_BOTTOM;
     if(!first&&history[slot].light==light){
         int old=history[slot].focal;
         if(old==focal)return;
-        /* Affected centres lie within 2.1 pitches, plus at most 18px of
-         * displacement and an 80px radius. Include both sides' old pixels. */
-        int lo=((old<focal?old:focal)-432)&~15;
-        int hi=((old>focal?old:focal)+432+15)&~15;
-        if(left<lo)left=lo;
-        if(right>hi)right=hi;
+        // Include both footprints even for a jump or reversal. Compare the
+        // fractional coordinates too: a subpixel shift changes the taps.
+        left=DK_RIGHT;right=DK_LEFT;top=DK_BOTTOM;bottom=DK_TOP;
+        for(int i=0;i<DK_COUNT;i++){
+            DockShape a=dock_shape(i,old),b=shapes[i];
+            if(a.x==b.x && a.y==b.y && a.side==b.side)continue;
+            int lo=(int)fminf(a.x,b.x)&~15;
+            int hi=((int)ceilf(fmaxf(a.x+a.side,b.x+b.side))+15)&~15;
+            int y0=(int)fminf(a.y,b.y);
+            int y1=(int)ceilf(fmaxf(a.y+a.side,b.y+b.side));
+            if(lo<left)left=lo;
+            if(hi>right)right=hi;
+            if(y0<top)top=y0;
+            if(y1>bottom)bottom=y1;
+        }
+        if(left>=right)return;
+        if(left<DK_LEFT)left=DK_LEFT;
+        if(right>DK_RIGHT)right=DK_RIGHT;
+        if(top<DK_TOP)top=DK_TOP;
+        if(bottom>DK_BOTTOM)bottom=DK_BOTTOM;
     }
     history[slot].s=s;history[slot].focal=focal;
     history[slot].level=level;history[slot].light=light;
     DockSprite sprites[DK_COUNT];
-    for(int i=0;i<DK_COUNT;i++)dock_layout(sprites+i,i,focal,left,right);
+    for(int i=0;i<DK_COUNT;i++)dock_layout(sprites+i,i,shapes[i],left,right);
     uint32_t base[W];
     uint32_t fill=light?0xffd8e1f4u:0xff2b3754u;
     uint32_t divider=light?0xffbac5d8u:0xff4f5971u;
@@ -175,11 +196,15 @@ static void dock_draw(Surface *s,int first,int focal,int light){
             #pragma omp for schedule(static)
             for(int y=0;y<H;y++){
                 uint32_t *out=(uint32_t *)(s->map+(size_t)y*s->pitch);
-                for(int x=0;x<W;x+=4)vst1q_u32(out+x,vdupq_n_u32(dim));
+                // The Dock pass below overwrites the entire interior.
+                int band=y>=DK_TOP && y<DK_BOTTOM;
+                int end=band?DK_LEFT:W;
+                for(int x=0;x<end;x+=4)vst1q_u32(out+x,vdupq_n_u32(dim));
+                if(band)for(int x=DK_RIGHT;x<W;x+=4)vst1q_u32(out+x,vdupq_n_u32(dim));
             }
         }
         #pragma omp for schedule(static)
-        for(int y=DK_TOP;y<DK_BOTTOM;y++){
+        for(int y=top;y<bottom;y++){
             uint32_t row[W];
             if(y<1369)memset(row+left,0,(right-left)*4);
             else{

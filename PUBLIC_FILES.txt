@@ -8,7 +8,9 @@ SECURITY.md
 benchmarks/bench_compositor.py
 benchmarks/bench_control_wall.py
 benchmarks/bench_dock_wall.py
+benchmarks/bench_fx_offscreen.c
 benchmarks/bench_gestures.c
+benchmarks/bench_gpu_dma.c
 benchmarks/bench_listening.py
 benchmarks/bench_lx_library.py
 benchmarks/bench_music_soak.py
@@ -37,10 +39,12 @@ native/rime_query.c
 native/rkcomp.c
 native/rkdecode.c
 native/rkdecode.h
+native/rkdisc_async.h
 native/rkdisplay.c
 native/rkdisplay.h
 native/rkdock.h
 native/rkfx.h
+native/rkgpu_disc.c
 native/rkgrab.c
 native/rklyrics.h
 native/rkmovie.h
@@ -53,10 +57,12 @@ native/rksound.h
 native/rkstage.c
 package_release.py
 requirements.txt
+scripts/build_gpu_disc.sh
 scripts/build_release.sh
 scripts/build_rkcomp.sh
 scripts/build_rkplay.sh
 scripts/build_rkstage.sh
+scripts/check_fx_offscreen.sh
 scripts/check_mv.sh
 source_check.py
 src/desktop/desktop.py

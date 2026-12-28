@@ -4,7 +4,7 @@
 
 SlintMac OS 是为 Rockchip RK3528 打磨的 Linux 触控桌面。手指拖动窗口时，Slint 负责界面，硬件合成器负责窗口缩放、收束和 Dock 动效。视频播放时，支持的媒体可以经 MPP 解码，通过 DMA-BUF 送到显示图层。歌词动画根据播放进度逐字推进，使用预先生成的字形与配景。
 
-[下载 v0.1.0](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.1.0) · [部署指南](docs/RELEASE.md) · [构建与测试](docs/BUILD.md) · [安全说明](SECURITY.md) · [GPL-3.0-only](LICENSE)
+[下载 v0.2.0](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.0) · [部署指南](docs/RELEASE.md) · [构建与测试](docs/BUILD.md) · [安全说明](SECURITY.md) · [GPL-3.0-only](LICENSE)
 
 <p align="center"><img src="ui/assets/apps.png" width="54" alt="启动台"> <img src="ui/assets/music.png" width="54" alt="音乐"> <img src="ui/assets/video.png" width="54" alt="视频"> <img src="ui/assets/douyin.png" width="54" alt="短视频"> <img src="ui/assets/focus.png" width="54" alt="专注"> <img src="ui/assets/photos.png" width="54" alt="相册"> <img src="ui/assets/activity.png" width="54" alt="活动监视器"> <img src="ui/assets/settings.png" width="54" alt="设置"></p>
 
@@ -17,9 +17,13 @@ SlintMac OS 是为 Rockchip RK3528 打磨的 Linux 触控桌面。手指拖动�
 
 参考设备输出 **2048 × 1536 @ 60 Hz**。实际帧率取决于解码、图层和负载。项目基于现有 Armbian 系统，发布包不含系统镜像、引导程序或刷机工具。其他板卡请先阅读[硬件要求](docs/BUILD.md#参考设备与环境)。
 
+## v0.2.0 图形加速
+
+Dock 滑动时只重绘发生变化的图标区域，窗口收束和还原减少了重复的背景绘制。沉浸播放时，Mali-450 可提前绘制下一帧唱片，CPU 同时处理歌词和频谱。没有可用 GPU 或下一帧未及时完成时，桌面会继续使用 CPU 绘制。详见[硬件分工与验证](docs/BUILD.md#gpu-唱片与离屏验证)。
+
 ## 从哪里开始
 
-- 想在盒子上体验，请先核对[参考设备和依赖](docs/BUILD.md#参考设备与环境)。[v0.1.0 下载包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.1.0)使用[这份安装说明](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。
+- 想在盒子上体验，请先核对[参考设备和依赖](docs/BUILD.md#参考设备与环境)。[下载 ARM64 包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/download/v0.2.0/SlintMac-OS-v0.2.0-rk3528-arm64.tar.gz)，按[部署指南](docs/RELEASE.md)生成运行目录。
 - 想改界面，从 [ui/app.slint](ui/app.slint) 打开，图标与默认静态壁纸在 [ui/assets/](ui/assets/)。
 - 想改交互，从 [主界面入口](src/desktop/main.py) 或 [启动器](src/system/launcher.py) 开始。在 [tests/](tests/) 能找到与功能同名的测试目录。
 
@@ -57,7 +61,7 @@ python -B source_check.py --stage build/runtime
 
 仓库按功能存放源文件。上面的命令将[公开清单](PUBLIC_FILES.txt)中运行所需的文件放入**全新的** `build/runtime/`，保留盒子上使用的模块名、相对路径和脚本执行权限。运行目录已存在时命令会停止，避免覆盖文件。开发时修改对应的源码，再生成到新目录。
 
-部署时请按[主分支部署指南](docs/RELEASE.md)补齐原生程序和系统依赖。使用 `--stage build/bench --dev` 可额外带上测试、原生源码和性能基准。部分基准会占用显示或模拟触控，请先阅读[实机验证说明](docs/BUILD.md#合成器验证)。
+部署时请按[部署指南](docs/RELEASE.md)补齐原生程序和系统依赖。使用 `--stage build/bench --dev` 可额外带上测试、原生源码和性能基准。部分基准会占用显示或模拟触控，请先阅读[实机验证说明](docs/BUILD.md#合成器验证)。
 
 ## 参与开发
 

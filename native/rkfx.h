@@ -424,6 +424,25 @@ static float retreat(int count){
     float u=(float)count/INTRO_STEPS;
     return .031f*u*(2.f-u);
 }
+// Copy just the visible parts of one background span. A displaced pane
+// uncovers the static backdrop or the video key, never the old window.
+static inline void fbackground(uint32_t *out,const uint32_t *bg,int y,
+                               int left,int right,int cut_x,int cut_end){
+    if(right<=left)return;
+    int l=left>cut_x?left:cut_x, r=right<cut_end?right:cut_end;
+    if(l>=r){
+        memcpy(out+left,bg+left,(right-left)*4);
+        return;
+    }
+    if(left<l)memcpy(out+left,bg+left,(l-left)*4);
+#ifdef FX_BACKDROP
+    memcpy(out+l,backdrop+y*FW+l,(r-l)*4);
+#else
+    (void)y;
+    memset(out+l,0,(r-l)*4);
+#endif
+    if(r<right)memcpy(out+r,bg+r,(right-r)*4);
+}
 static void fdraw(float t){
     int k=fx.kind,hide=k==F_HIDE,restore_mode=k==F_RESTORE;
     Surface *buf=&fx.buf[fx.side];
@@ -507,21 +526,20 @@ static void fdraw(float t){
             left=old.n && (!n || old.x<x)?old.x:x;
             right=old.x+old.n>x+n?old.x+old.n:x+n;
         }
-        uint32_t row[FW];
         const uint32_t *bg=back+y*FW;
-        int stop=n?x:right;
-        if(left<stop)memcpy(row+left,bg+left,(stop-left)*4);
-        if(n && x+n<right)memcpy(row+x+n,bg+x+n,(right-x-n)*4);
-        if(cut && y>=b.y && y<b.y+b.h){
-            int l=left>b.x?left:b.x, r=right<b.x+b.w?right:b.x+b.w;
-#ifdef FX_BACKDROP
-            if(l<r)memcpy(row+l,backdrop+y*FW+l,(r-l)*4);
-#else
-            if(l<r)memset(row+l,0,(r-l)*4);
-#endif
+        uint32_t *out=(uint32_t *)(buf->map+(size_t)y*buf->pitch);
+        int cut_end=cut && y>=b.y && y<b.y+b.h ? b.x+b.w : 0;
+        // Newly exposed rows need no scratch buffer. Keep scaled pixels in
+        // cacheable RAM until the final sequential burst into scanout.
+        if(!n){
+            fbackground(out,bg,y,left,right,b.x,cut_end);
+            continue;
         }
-        if(n)fline(row+x,front+sy*FW+b.x,n,b.w);
-        memcpy(buf->map+(size_t)y*buf->pitch+left*4,row+left,(right-left)*4);
+        uint32_t row[FW];
+        fbackground(row,bg,y,left,x,b.x,cut_end);
+        fline(row+x,front+sy*FW+b.x,n,b.w);
+        fbackground(row,bg,y,x+n,right,b.x,cut_end);
+        memcpy(out+left,row+left,(right-left)*4);
     }
 }
 static Box finset(Box b,float amount) {
@@ -749,10 +767,16 @@ static void fx_ready(void){
 }
 
 static void music_erase(void){
+#ifdef SLINT_GPU_DISC
+    disc_stop();
+#endif
     rec_clear();
     memset(&playing,0,sizeof playing);
 }
 static int ftick(int fd){
+#ifdef SLINT_GPU_DISC
+    if(disc.child>0 && disc.sock<0)disc_reap();
+#endif
     Motion m;
     for(int i=0;i<96;i++){
         struct iovec io={&m,sizeof m};

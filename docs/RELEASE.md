@@ -5,7 +5,7 @@
 | 手里的文件 | 使用哪份说明 |
 | --- | --- |
 | [v0.1.0 正式发行包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.1.0) | 使用[该版本的部署步骤](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。该版本的源码和运行文件放在同一层，没有 `--stage` |
-| 主分支、开发版 ZIP 或 ARM64 开发包 | 继续阅读本文，先生成运行目录，再部署 |
+| [v0.2.0 发行包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.0)、主分支或开发包 | 继续阅读本文，先生成运行目录，再部署 |
 
 目标为已有 Armbian Noble、Rockchip 6.1 内核和匹配显示驱动的 ARM64 开发设备。请勿将压缩包写入 eMMC 或 SD 卡。服务账号、平台登录态、第三方音源、个人壁纸和角色素材均需自行准备。
 
@@ -24,7 +24,9 @@ python3.12 -m venv .venv
 
 ## 在参考板上准备原生组件
 
-ARM64 开发包已在 `build/native/` 中提供三个程序和库。使用源码 ZIP 或 Git 检出时，请在板上准备 GCC、OpenMP、libdrm 和 librime 开发包，以及 GdkPixbuf、zstd 等运行库，再执行下面的编译命令。脚本拒绝覆盖已有输出目录。
+**ARM64 包**已在 `build/native/` 中提供四个组件，可以跳过编译，直接核对依赖。
+
+**源码 ZIP 或 Git 检出**需要在板上准备 GCC、OpenMP、libdrm、librime、GBM、EGL 和 GLES 开发包，以及 GdkPixbuf、zstd 等运行库，再执行下面的编译命令。脚本拒绝覆盖已有输出目录。
 
 ```sh
 bash scripts/build_release.sh ./build/native
@@ -34,10 +36,14 @@ bash scripts/build_release.sh ./build/native
 
 ```sh
 ldd build/native/rkcomp
+ldd build/native/rkgpu_disc
+ldd build/native/music_tint.so
 ldd build/native/rime_query
-install -m 0755 build/native/rkcomp build/native/rime_query build/runtime/
+install -m 0755 build/native/rkcomp build/native/rkgpu_disc build/native/rime_query build/runtime/
 install -m 0644 build/native/music_tint.so build/runtime/
 ```
+
+如果未安装 Mesa 或板卡不支持 GPU 预绘，可以省略 `rkgpu_disc`，唱片将用 CPU 绘制。详见[GPU 依赖与回退](BUILD.md#gpu-唱片与离屏验证)。
 
 需要硬解视频时，按[视频引擎说明](BUILD.md#可选的硬件视频引擎)单独构建 `rkstage`、`rkplay`、`rk-lib/`，把它们放在运行目录顶层。中文输入的词典与其他系统依赖见[构建说明](BUILD.md)。
 
@@ -50,13 +56,13 @@ install -m 0644 build/native/music_tint.so build/runtime/
 
 ## 生成开发包
 
-仅需源码 ZIP 时运行第一条。如已编译三个 ARM64 组件，可改用第二条，同时生成 ZIP 和板端包。使用新的输出目录，避免与旧构建混放。
+仅需源码 ZIP 时运行第一条。如已编译四个 ARM64 组件，可改用第二条，同时生成 ZIP 和板端包。使用新的输出目录，避免与旧构建混放。
 
 ```sh
 python3 -B package_release.py --out ./dist/source
 python3 -B package_release.py --native ./build/native --out ./dist/arm64
 ```
 
-默认文件名使用 `SlintMac-OS-dev`。正式打包可用 `--version v主版本.次版本.修订号` 指定数字版本。打包器依据[公开清单](../PUBLIC_FILES.txt)保留源码目录结构，板端包另含 `build/native/` 的三个指定产物。不会复制已安装的桌面、旧构建目录、用户数据或第三方运行库。
+默认文件名使用 `SlintMac-OS-dev`。正式打包可用 `--version v主版本.次版本.修订号` 指定数字版本。打包器依据[公开清单](../PUBLIC_FILES.txt)保留源码目录结构，板端包另含 `build/native/` 的四个指定产物。不会复制已安装的桌面、旧构建目录、用户数据或第三方运行库。
 
 在下载目录运行 `sha256sum --check --ignore-missing SHA256SUMS`，确认下载的每个文件都显示 OK。Windows 也可用 `Get-FileHash 文件名 -Algorithm SHA256` 与校验文件逐字核对。源码采用 [GPL-3.0-only](../LICENSE)，第三方组件信息见 [THIRD_PARTY.md](THIRD_PARTY.md)。
