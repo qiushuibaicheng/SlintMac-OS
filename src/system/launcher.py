@@ -325,6 +325,21 @@ def display_env():
     return env
 
 
+def run_desktop(cmd, env):
+    # Only the desktop process loads the private copy. Other backends,
+    # helpers and the virtual environment keep their original Slint build.
+    pointer = os.path.join(os.path.dirname(MAIN_PY), "pointer", "slint", "slint.abi3.so")
+    if (env.get("SLINT_BACKEND") == "linuxkms-software"
+            and env.get("SLINT_BACKEND_LINUXFB") == "1"
+            and env.get("SLINT_STOCK_INPUT") != "1" and os.path.isfile(pointer)):
+        result = subprocess.run(cmd, env=dict(env, SLINTMAC_POINTER="1"))
+        if not result.returncode:
+            return result
+        # Always retry in a fresh interpreter, never mix two PyO3 bindings.
+        print("Optimized LinuxFB process failed, retrying stock Slint", flush=True)
+    return subprocess.run(cmd, env=env)
+
+
 def main():
     from native_session import XAUTHORITY
     from desktop import REQUEST
@@ -344,7 +359,8 @@ def main():
     while True:
         env = display_env()
         cmd = [PYTHON, MAIN_PY, f"--tab={next_tab}", f"--subtab={next_subtab}"]
-        result = subprocess.run(cmd, env=env)
+        env.pop("SLINTMAC_POINTER", None)
+        result = run_desktop(cmd, env)
         if result.returncode and env.get("SLINT_BACKEND_LINUXFB") and os.environ.get("SLINT_BACKEND") in (None, "", "linuxkms"):
             print("Framebuffer unavailable, retrying with DRM OpenGL", flush=True)
             env.pop("SLINT_BACKEND_LINUXFB", None)

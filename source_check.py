@@ -14,7 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = "PUBLIC_FILES.txt"
-SOURCE = {".py", ".c", ".h", ".slint", ".sh", ".js", ".cjs", ".ps1"}
+SOURCE = {".py", ".c", ".h", ".slint", ".sh", ".js", ".cjs", ".ps1", ".rs"}
 ICONS = frozenset("activity apps controls douyin editor files focus home inbox menu movie music "
                   "muted photos power settings sound sun video wifi".split())
 SENSITIVE = re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|"
@@ -30,7 +30,8 @@ CONFIG = {"config/"+name for name in ("native-xorg.conf", "native_xsession.sh",
           "phone-kb.service", "rkplay_session.sh", "start.html")}
 SUPPORT = {".gitignore", ".gitattributes", MANIFEST, "requirements.txt", "LICENSE", WORKFLOW,
            "README.md", "SECURITY.md", "docs/RELEASE.md", "docs/BUILD.md", "docs/THIRD_PARTY.md",
-           "package_release.py", "source_check.py", "tools/check_device.py",
+           "package_release.py", "source_check.py", "tools/check_device.py", "tools/build_pointer.py",
+           "native/fb_damage.rs", "native/pointer_batch.rs", "benchmarks/bench_pointer.rs",
            "src/music/sources/lx_api.js", "ui/assets/lyric-scenes.zst", "ui/assets/dock.rgba",
            "ui/assets/horizon.svg", "ui/assets/horizon.png", "ui/assets/focus.svg",
            "tools/artwork/pack_dock.ps1", "tools/lyric-mv/build_horizon.cjs",

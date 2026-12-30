@@ -1,0 +1,39 @@
+// Only discrete lists use this area. Leave continuous scrolling to Flickable.
+// Slint LinuxKMS maps a wheel detent to 60 logical pixels; down is negative.
+export component WheelArea inherits TouchArea {
+    in property <bool> earlier: true;
+    in property <bool> later: true;
+    callback turn(int);
+    private property <length> travel;
+    private property <int> last-step;
+    reset := Timer {
+        running: root.travel != 0px || root.last-step != 0;
+        interval: 130ms;
+        triggered => {
+            root.travel = 0px;
+            root.last-step = 0;
+        }
+    }
+    scroll-event(e) => {
+        if !root.enabled || root.pressed || abs(e.delta-y) <= abs(e.delta-x)
+            || e.modifiers.control || e.modifiers.shift || e.modifiers.alt || e.modifiers.meta {
+            root.travel = 0px;
+            return reject;
+        }
+        let step = e.delta-y < 0px ? 1 : -1;
+        // Bound fast wheel bursts without queuing stale pages. A reversal is immediate.
+        if step == root.last-step || (step > 0 ? !root.later : !root.earlier) {
+            root.travel = 0px;
+            return accept;
+        }
+        if (root.travel < 0px) != (e.delta-y < 0px) { root.travel = 0px; }
+        root.travel += e.delta-y;
+        reset.restart();
+        if abs(root.travel) >= 60px {
+            root.travel = 0px;
+            root.last-step = step;
+            root.turn(step);
+        }
+        return accept;
+    }
+}

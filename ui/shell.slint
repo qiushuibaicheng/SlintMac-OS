@@ -178,6 +178,7 @@ export component Dock inherits Rectangle {
             }
         }
         pointer-event(e) => {
+            if e.kind != PointerEventKind.cancel && e.button != PointerEventButton.left { return; }
             if e.kind == PointerEventKind.down { root.swept = false; }
             if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.end-lens(); }
             if e.kind == PointerEventKind.up && self.pressed-y - self.mouse-y > 75px { root.overview(); }

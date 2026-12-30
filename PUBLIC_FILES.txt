@@ -17,6 +17,7 @@ benchmarks/bench_music_soak.py
 benchmarks/bench_music_stream.py
 benchmarks/bench_music_upcoming.py
 benchmarks/bench_mv.c
+benchmarks/bench_pointer.rs
 benchmarks/bench_render.py
 benchmarks/bench_swipe.py
 benchmarks/make_mv.py
@@ -33,8 +34,10 @@ docs/BUILD.md
 docs/RELEASE.md
 docs/THIRD_PARTY.md
 native/dash_io.h
+native/fb_damage.rs
 native/lyric_paths.h
 native/music_tint.c
+native/pointer_batch.rs
 native/rime_query.c
 native/rkcomp.c
 native/rkdecode.c
@@ -126,6 +129,7 @@ src/video/douyin_source.py
 src/video/feed_session.py
 tests/desktop/test_desktop.py
 tests/desktop/test_firstopen.py
+tests/desktop/test_hardware_keys.py
 tests/desktop/test_hardware_wall.py
 tests/desktop/test_motion.py
 tests/desktop/test_responsiveness.py
@@ -137,6 +141,7 @@ tests/input/test_input_server.py
 tests/input/test_phone_kb.py
 tests/input/test_pinyin_index.py
 tests/input/test_swipe_input.py
+tests/input/test_wheel.py
 tests/music/sources/test_lx_adapter.py
 tests/music/sources/test_lx_art_import.py
 tests/music/sources/test_lx_dispatch.py
@@ -197,6 +202,7 @@ tools/artwork/build_icons.py
 tools/artwork/build_launch_icons.py
 tools/artwork/build_lyric_pet.py
 tools/artwork/pack_dock.ps1
+tools/build_pointer.py
 tools/check_device.py
 tools/lyric-mv/.gitignore
 tools/lyric-mv/build_horizon.cjs
@@ -239,3 +245,4 @@ ui/lx_sources.slint
 ui/mission.slint
 ui/music.slint
 ui/shell.slint
+ui/wheel.slint

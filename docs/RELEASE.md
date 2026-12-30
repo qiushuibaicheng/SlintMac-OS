@@ -5,7 +5,8 @@
 | 手里的文件 | 使用哪份说明 |
 | --- | --- |
 | [v0.1.0 正式发行包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.1.0) | 使用[该版本的部署步骤](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。该版本的源码和运行文件放在同一层，没有 `--stage` |
-| [v0.2.0 发行包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.0)、主分支或开发包 | 继续阅读本文，先生成运行目录，再部署 |
+| [v0.2.0 发行包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.0) | [该版本的部署步骤](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.2.0/docs/RELEASE.md)，未包含 `build/pointer/` |
+| [v0.2.1 发行包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.1)、主分支或开发包 | 继续阅读本文，先生成运行目录，再部署 |
 
 目标为已有 Armbian Noble、Rockchip 6.1 内核和匹配显示驱动的 ARM64 开发设备。请勿将压缩包写入 eMMC 或 SD 卡。服务账号、平台登录态、第三方音源、个人壁纸和角色素材均需自行准备。
 
@@ -47,6 +48,18 @@ install -m 0644 build/native/music_tint.so build/runtime/
 
 需要硬解视频时，按[视频引擎说明](BUILD.md#可选的硬件视频引擎)单独构建 `rkstage`、`rkplay`、`rk-lib/`，把它们放在运行目录顶层。中文输入的词典与其他系统依赖见[构建说明](BUILD.md)。
 
+## 可选的 LinuxFB 输入优化
+
+使用 **v0.2.1 ARM64 包**时，在生成运行目录后、部署前执行以下命令。使用源码版可按[构建步骤](BUILD.md#构建与验证键鼠支持)另行准备。跳过此项仍可使用快捷键和滚轮翻页。
+
+```sh
+ldd build/pointer/slint/slint.abi3.so
+cp -R build/pointer build/runtime/
+test -f build/runtime/pointer/slint/slint.abi3.so
+```
+
+保留虚拟环境中的原版 Slint。仅 LinuxFB 软件后端的桌面进程使用 `pointer/`，异常退出后启动器会用原版重试。需要对照或回退时，在启动器环境设置 `SLINT_STOCK_INPUT=1`，下次启动生效。不要将 `pointer/` 加入全局 `PYTHONPATH`。
+
 ## 在专用测试机试运行
 
 1. 保留独立的 SSH 恢复通道。核对 `mac` 用户、audio、video、render 组，按需准备 `/home/mac/Downloads/Inbox`。
@@ -56,13 +69,14 @@ install -m 0644 build/native/music_tint.so build/runtime/
 
 ## 生成开发包
 
-仅需源码 ZIP 时运行第一条。如已编译四个 ARM64 组件，可改用第二条，同时生成 ZIP 和板端包。使用新的输出目录，避免与旧构建混放。
+仅需源码 ZIP 时运行第一条。如已编译四个 ARM64 组件，可改用第二条，同时生成 ZIP 和板端包。若还要附带 LinuxFB 优化，使用第三条。使用新的输出目录，避免与旧构建混放。
 
 ```sh
 python3 -B package_release.py --out ./dist/source
 python3 -B package_release.py --native ./build/native --out ./dist/arm64
+python3 -B package_release.py --native build/native --pointer build/input/pointer --out dist/arm64-input
 ```
 
-默认文件名使用 `SlintMac-OS-dev`。正式打包可用 `--version v主版本.次版本.修订号` 指定数字版本。打包器依据[公开清单](../PUBLIC_FILES.txt)保留源码目录结构，板端包另含 `build/native/` 的四个指定产物。不会复制已安装的桌面、旧构建目录、用户数据或第三方运行库。
+默认文件名使用 `SlintMac-OS-dev`。正式打包可用 `--version v主版本.次版本.修订号` 指定数字版本。打包器依据[公开清单](../PUBLIC_FILES.txt)保留源码目录结构，板端包另含四个原生组件以及显式指定的输入运行库。分发优化版时还需单独准备[对应源码和许可](THIRD_PARTY.md#输入运行库)，并把源码附件纳入校验清单。
 
 在下载目录运行 `sha256sum --check --ignore-missing SHA256SUMS`，确认下载的每个文件都显示 OK。Windows 也可用 `Get-FileHash 文件名 -Algorithm SHA256` 与校验文件逐字核对。源码采用 [GPL-3.0-only](../LICENSE)，第三方组件信息见 [THIRD_PARTY.md](THIRD_PARTY.md)。

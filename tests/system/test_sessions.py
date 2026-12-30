@@ -15,6 +15,33 @@ PANEL = 'N: Name="UsbHID SingWon-CTP-V1.18B"\nH: Handlers=event2 mouse0\n'
 
 
 class TestSessions(unittest.TestCase):
+    def test_optimized_backend_is_local_and_falls_back_before_gl(self):
+        env = {"SLINT_BACKEND":"linuxkms-software", "SLINT_BACKEND_LINUXFB":"1"}
+        cmd = ["python", "main.py"]
+        with patch.object(launcher.os.path, "isfile", return_value=True), \
+                patch.object(launcher.subprocess, "run") as run:
+            run.side_effect = [Mock(returncode=1), Mock(returncode=0)]
+            self.assertEqual(launcher.run_desktop(cmd, env).returncode, 0)
+            self.assertEqual(run.call_args_list, [
+                call(cmd, env=dict(env, SLINTMAC_POINTER="1")), call(cmd, env=env)])
+            self.assertNotIn("SLINTMAC_POINTER", env)
+            run.side_effect = None
+            run.return_value.returncode = 0
+            for changes in ({"SLINT_STOCK_INPUT":"1"}, {"SLINT_BACKEND":"linuxkms-femtovg"},
+                            {"SLINT_BACKEND_LINUXFB":"0"}):
+                run.reset_mock()
+                launcher.run_desktop(cmd, env | changes)
+                run.assert_called_once_with(cmd, env=env | changes)
+
+    def test_missing_or_successful_binding_starts_only_one_desktop(self):
+        env = {"SLINT_BACKEND":"linuxkms-software", "SLINT_BACKEND_LINUXFB":"1"}
+        for present in (False, True):
+            with patch.object(launcher.os.path, "isfile", return_value=present), \
+                    patch.object(launcher.subprocess, "run", return_value=Mock(returncode=0)) as run:
+                launcher.run_desktop([], env)
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual("SLINTMAC_POINTER" in run.call_args.kwargs["env"], present)
+
     def test_native_framebuffer_and_explicit_override(self):
         with patch.dict(launcher.os.environ, {}, clear=True), \
                 patch.object(launcher.os, "access", return_value=True), \

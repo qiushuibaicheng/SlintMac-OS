@@ -25,12 +25,36 @@ def native_files(directory):
         yield name, data
 
 
-def write(out, native=None, version="dev"):
+def pointer_files(directory):
+    # Require a complete package. Never recurse into a build or venv.
+    names = ("__init__.py", "_native.py", "language.py", "models.py", "loop.py", "slint.abi3.so")
+    root = directory / "slint"
+    if directory.is_symlink() or root.is_symlink():
+        raise ValueError("Linked input runtime")
+    for name in names:
+        path = root / name
+        if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 64*1024*1024:
+            raise ValueError(f"Invalid input runtime file: {name}")
+        data = path.read_bytes()
+        if name.endswith(".so"):
+            if (data[:6] != b"\x7fELF\x02\x01" or data[16:20] != b"\x03\x00\xb7\x00"
+                    or b"PyInit_slint\x00" not in data):
+                raise ValueError("Expected the AArch64 Slint Python extension")
+        else:
+            compile(data, name, "exec")
+        yield "build/pointer/slint/" + name, data
+
+
+def write(out, native=None, version="dev", pointer=None):
     if not re.fullmatch(r"dev|v[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected dev or a version such as v1.2.3")
     prefix = "SlintMac-OS-" + version
     files = {n: regular(ROOT, n).read_bytes() for n in sorted(verify(ROOT))}
     extra = {"build/native/" + n: data for n, data in native_files(native)} if native else {}
+    if pointer:
+        if not native:
+            raise ValueError("--pointer requires --native")
+        extra.update(pointer_files(pointer))
     out.mkdir(parents=True, exist_ok=True)
     source = out / (prefix+"-source.zip")
     outputs = [source]
@@ -65,5 +89,6 @@ if __name__ == "__main__":
     parser.add_argument("--native", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--version", default="dev", help="archive label, e.g. v1.2.3 (default: dev)")
+    parser.add_argument("--pointer", type=Path, help="Optimized Slint package produced by tools/build_pointer.py")
     args = parser.parse_args()
-    write(args.out, args.native, args.version)
+    write(args.out, args.native, args.version, args.pointer)

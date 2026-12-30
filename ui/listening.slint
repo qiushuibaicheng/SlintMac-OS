@@ -1,3 +1,5 @@
+import { WheelArea } from "wheel.slint";
+
 // Dragging is entirely local to Slint. Only release asks the decoder to seek.
 export component Playhead inherits Rectangle {
     in property <int> seconds;
@@ -244,8 +246,11 @@ export component Listening inherits Rectangle {
                     text: root.plain-text; font-size: 21.8px; font-weight: 500; color: #ffffffe6;
                 }
             }
-            if root.plain-pages > 1 && reader.content-height <= reader.height : TouchArea {
+            if root.plain-pages > 1 && reader.content-height <= reader.height : WheelArea {
                 x: 0; y: 0; height: reader.height; width: reader.width;
+                earlier: root.plain-page > 1;
+                later: root.plain-page < root.plain-pages;
+                turn(n) => { root.action("plain-page",n); }
                 pointer-event(e) => {
                     if e.kind == PointerEventKind.up && abs(self.mouse-y - self.pressed-y) > 42px
                         && abs(self.mouse-y - self.pressed-y) > abs(self.mouse-x - self.pressed-x) {
@@ -296,7 +301,12 @@ export component Listening inherits Rectangle {
                     font-size: 17px; font-weight: i == root.queue-current ? 700 : 500; overflow: elide; }
                 Text { x: 52px; width: parent.width - 67px; y: 32px; height: 22px;
                     text: root.queue-artists[i]; font-size: 13px; overflow: elide; color: #ffffffaa; }
-                pick := TouchArea { clicked => { root.action("queue-pick",i); } }
+                pick := WheelArea {
+                    earlier: root.queue-offset > 0;
+                    later: root.queue-offset + 6 < root.queue-count;
+                    turn(n) => { root.action("queue-page",n); }
+                    clicked => { root.action("queue-pick",i); }
+                }
             }
             if root.queue-count == 0 : Text { color: #ffffffb0; font-size: 20px; text: "从曲库选择一首歌"; horizontal-alignment: center; }
             if root.queue-count > 6 : Rectangle {

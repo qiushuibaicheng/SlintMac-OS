@@ -22,6 +22,8 @@ class Motion:
         self.pending = self.link = None
         self.timeout = self.after = 0
         self.drag = None
+        self.drag_box = self.unsent_box = None
+        self.last_drag = 0.
         self.disabled_channel = None
         self.until = 0
         self.primed = None
@@ -99,6 +101,7 @@ class Motion:
             self.send(CANCEL)
         self.after = self.until = self.capturing = 0
         self.link = self.drag = None
+        self.drag_box = self.unsent_box = None
         self.launch_ticks = 0
         self.flush()
 
@@ -223,28 +226,48 @@ class Motion:
         self.pending=(op,arg)
         self.timeout=time.monotonic()+.14
 
+    def move_box(self, dest, now):
+        # Bound back-pressure to one position. The UI must never wait for
+        # a vblank. Repeated, clamped positions only renew the stage lease.
+        if dest == self.drag_box and now-self.last_drag < .65:
+            self.unsent_box = None
+        elif self.send(MOVE, dst=dest):
+            self.drag_box, self.last_drag = dest, now
+            self.unsent_box = None
+        else:
+            self.unsent_box = dest
+
     def track(self, tab, x, y, w, h):
         if tab<0:
             self.abort()
             return False
         ws=self.c.ws
-        if ws.active!=tab or self.pending or not self.channel():
+        ch = self.channel()
+        if ws.active != tab or self.pending or not ch or (self.drag is not None and self.link is not ch):
+            if self.drag is not None:
+                self.abort()
             return False
         rect=(x,y,w,h)
+        now=time.monotonic()
         if self.drag!=tab:
             if self.link:
                 self.abort()
             if not self.start(DRAG,ws.frame(tab),rect,tab):
                 return False
             self.drag=tab
+            self.drag_box, self.last_drag = self.box(rect), now
+            self.unsent_box = None
         else:
-            self.send(MOVE,dst=self.box(rect))
-        self.until=time.monotonic()+2
+            self.move_box(self.box(rect), now)
+        self.until=now+2
         return True
 
     def commit(self,*args):
         if self.drag is not None:
+            if self.unsent_box is not None:
+                self.move_box(self.unsent_box, time.monotonic())
             self.send(DROP)
+            self.drag_box = self.unsent_box = None
             self.drag=None
             self.after=time.monotonic()+.012
             self.until=self.after+.12
@@ -261,6 +284,8 @@ class Motion:
         if self.channel() is not self.link:
             self.abort()
             return
+        if self.drag is not None and self.unsent_box is not None and now < self.until:
+            self.move_box(self.unsent_box, now)
         if self.link is not None:
             try:
                 for _ in range(8):

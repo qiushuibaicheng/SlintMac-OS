@@ -1,3 +1,5 @@
+import { WheelArea } from "wheel.slint";
+
 component SourceButton inherits Rectangle {
     in property <string> label;
     in property <bool> light;
@@ -150,8 +152,11 @@ export component Sources inherits Rectangle {
                 viewbox-width: 12; viewbox-height: 18; stroke: root.sub; stroke-width: 2px;
                 commands: "M2 2L9 9L2 16";
             }
-            row := TouchArea {
+            row := WheelArea {
                 enabled: !root.busy && i < 5 && root.offset + i < root.total;
+                earlier: root.offset > 0;
+                later: root.offset + 5 < root.total;
+                turn(n) => { root.action("src-page",n); }
                 clicked => { root.action("src-row",root.offset + i); }
             }
         }

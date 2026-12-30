@@ -15,7 +15,7 @@ DEFAULT_WALLPAPER = "coast"
 
 
 def _load_wall_assets(w, module):
-    """Load raster art once. Leave the built-in SVG binding as the last resort."""
+    """Load raster art once. Keep the packaged PNG fallback cheap during cursor repaints."""
     w.has_anime = Overlay.available() or Path(ANIME).is_file()
     assets = Path(__file__).resolve().parent / "assets"
     for field, names in (("coast_art", ("coast.png", "horizon.png")), ("anime_art", ("anna.jpg",))):

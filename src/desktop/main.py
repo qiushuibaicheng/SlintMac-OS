@@ -43,6 +43,10 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+
+if __name__ == "__main__" and os.environ.pop("SLINTMAC_POINTER", None) == "1":
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pointer"))
+    print("LinuxFB: bounded mouse motion, partial presentation", flush=True)
 import slint
 from bili_source import fetch_bili_popular, fetch_bili_search, fetch_bili_play_url
 from net_profile import wg_interface
@@ -686,7 +690,7 @@ class App(slint_mod.SlintOS):
 
     @slint.callback
     def music_text(self, text: str):
-        if self._music and self.music_open and self.song_typing:
+        if self._music and self.music_open and self.song_typing and text.isprintable():
             self._music.search(self.song_query + text, True)
 
     def _music_window(self, focused, exists):
@@ -1294,6 +1298,31 @@ class App(slint_mod.SlintOS):
             self._feed_key = None
             self.bili_loading = False
             self.bili_query = self._bili_keyword
+
+    @slint.callback
+    def bili_text(self, text: str):
+        """Only characters from the foreground search, never a global key listener."""
+        if (self.active_tab != 1 or not self.bili_search_open or self.finder_open
+                or self.mission_open or self.bili_login_open or self.quick_open or self.popover
+                or len(text) != 1 or not text.isprintable()):
+            return
+        composing = self.ime_zh and self.pinyin_buf
+        if composing and text in "123456":
+            word = getattr(self, "cand" + str(int(text) - 1))
+            if word:
+                self.ime_pick("bili", word)
+            elif text == "1" and self._ime_current is not None:
+                self._type_key("bili_query", "space")
+            return
+        if len(self.bili_query) + len(self.pinyin_buf) >= 256:
+            return
+        if self.ime_zh and text.isascii() and text.isalpha():
+            self._type_key("bili_query", "char:" + text)
+        else:
+            if composing:
+                self._type_key("bili_query", "space")
+            # The hardware layout has already applied Shift or Caps Lock.
+            self.bili_query += text
 
     @slint.callback
     def edit_bili_search(self, opened: bool):

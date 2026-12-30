@@ -1,8 +1,9 @@
 # 构建、设备适配与性能验证
 
-以下命令从仓库根目录执行，适用于 v0.2.0 和当前主分支。使用已发布的 v0.1.0 请参阅[该版本的说明](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。
+以下命令从仓库根目录执行，适用于 v0.2.1 和当前主分支。旧版请参阅 [v0.2.0 构建说明](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.2.0/docs/BUILD.md)或 [v0.1.0 部署说明](https://github.com/qiushuibaicheng/SlintMac-OS/blob/v0.1.0/RELEASE.md)。
 
 - [参考设备与环境](#参考设备与环境)
+- [构建与验证键鼠支持](#构建与验证键鼠支持)
 - [在 ARM64 Linux 构建合成器](#在-arm64-linux-构建合成器)
 - [合成器验证](#合成器验证)
 - [可选的硬件视频引擎](#可选的硬件视频引擎)
@@ -43,6 +44,40 @@ python3.12 -m venv .venv
 - 媒体使用 FFmpeg、ffprobe、mpv、ALSA。Rockchip 硬解依赖 `/dev/mpp_service` 和 DMA heap。蓝牙使用 BlueZ、BlueALSA 及其 ALSA 插件、Python D-Bus、rfkill、bluetoothctl。音量控制可用 amixer 或 pactl。
 - 网络和扫码使用 ip、nmcli、ping、qrencode。可选脚本功能依赖隔离的 QuickJS 运行时、unshare 和 setpriv。未提供第三方音源配置。
 - 参考安装目录为 `/opt/slint_os`，启动入口是此目录的 `.venv/bin/python launcher.py`。启动器会接管显示、处理交接文件和管理子进程。低权限任务使用本机账户 `mac`、audio/video/render 组以及 `/home/mac/Downloads/Inbox`。本项目尚无通用安装器，请先核对[安全说明](../SECURITY.md)。
+
+## 构建与验证键鼠支持
+
+快捷键和滚轮随界面源码提供。使用 ARM64 发行包时，直接按[部署指南](RELEASE.md#可选的-linuxfb-输入优化)复制预编译的输入运行库。
+
+从源码构建可选的 Slint LinuxFB 补丁时，准备 ARM64 Linux、Python 3.12、Rust 1.95 或更高版本、Cargo、C 工具链、pkg-config，以及 libinput、libudev、libdrm 和 xkbcommon 开发包。下载 [Slint 1.19.1b1 的 PyPI 源码包](https://pypi.org/project/slint/1.19.1b1/#files)，放在项目根目录。[构建脚本](../tools/build_pointer.py)会核验 SHA-256、解包到新目录并应用补丁。首次构建需准备 Cargo 依赖。以下命令假设已生成 `build/runtime/`。
+
+```sh
+PYO3_PYTHON="$PWD/.venv/bin/python" .venv/bin/python -B tools/build_pointer.py slint-1.19.1b1.tar.gz build/input
+cp -R build/input/pointer build/runtime/
+```
+
+要复建发布版本，请先按[配套源码包](THIRD_PARTY.md#输入运行库)内的 README 使用锁定依赖和补丁构建。可给上面的脚本追加 `--binary 路径/libslint_python.so`，把已编译的目标库与同版本 Python 文件整理到一起。保留虚拟环境中的原版 Slint，以便设置 `SLINT_STOCK_INPUT=1` 对照。
+
+在装有 Slint 和桌面显示后端的开发电脑上，以下测试使用隐藏组件，直接检查快捷键、输入焦点和滚轮翻页。无需连接盒子。
+
+```sh
+SLINT_TEST_KEYS=1 python -B tests/desktop/test_hardware_keys.py
+SLINT_TEST_WHEEL=1 python -B tests/input/test_wheel.py
+```
+
+LinuxFB 路径先逐个计算相对位移和边界，再按约 16.67 毫秒的间隔发送最新位置。按键、滚轮、触控和松手前立即交付剩余位移。首帧完整复制，后续只复制渲染器返回的变化区域。触控事件本身不合并。硬件动画不可用时，用上下边界和尺寸标签预览窗口位置，避免重绘整个窗口。以下单元测试和内存基准不会打开显示设备，请从源码根目录执行。
+
+```sh
+mkdir -p build
+rustc --edition=2024 --test benchmarks/bench_pointer.rs -o build/test_pointer
+./build/test_pointer
+rustc --edition=2024 -O benchmarks/bench_pointer.rs -o build/bench_pointer
+./build/bench_pointer
+```
+
+基准比较完整的 2048 × 1536 帧与两个 48 × 48 矩形的复制成本。实际重绘面积由 UI 决定。测完整桌面请加载发布包里的原生尺寸 PNG，逐帧渲染 SVG 会显著改变测量结果。计时应从连续移动开始，到最后一次移动为止，另查停顿后松手的落点。
+
+实屏验收时，在同一台测试机上分别用原版和优化版移动鼠标、拖动窗口、滑过 Dock，检查按住再松开、换向和贴边时的响应与残影。再用手指重复拖动和翻页。60 Hz 是参考屏刷新率，离屏耗时无法证明实际显示帧率。
 
 ## 在 ARM64 Linux 构建合成器
 

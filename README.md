@@ -4,7 +4,7 @@
 
 SlintMac OS 是为 Rockchip RK3528 打磨的 Linux 触控桌面。手指拖动窗口时，Slint 负责界面，硬件合成器负责窗口缩放、收束和 Dock 动效。视频播放时，支持的媒体可以经 MPP 解码，通过 DMA-BUF 送到显示图层。歌词动画根据播放进度逐字推进，使用预先生成的字形与配景。
 
-[下载 v0.2.0](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.0) · [部署指南](docs/RELEASE.md) · [构建与测试](docs/BUILD.md) · [安全说明](SECURITY.md) · [GPL-3.0-only](LICENSE)
+[下载 v0.2.1](https://github.com/qiushuibaicheng/SlintMac-OS/releases/tag/v0.2.1) · [部署指南](docs/RELEASE.md) · [构建与测试](docs/BUILD.md) · [安全说明](SECURITY.md) · [GPL-3.0-only](LICENSE)
 
 <p align="center"><img src="ui/assets/apps.png" width="54" alt="启动台"> <img src="ui/assets/music.png" width="54" alt="音乐"> <img src="ui/assets/video.png" width="54" alt="视频"> <img src="ui/assets/douyin.png" width="54" alt="短视频"> <img src="ui/assets/focus.png" width="54" alt="专注"> <img src="ui/assets/photos.png" width="54" alt="相册"> <img src="ui/assets/activity.png" width="54" alt="活动监视器"> <img src="ui/assets/settings.png" width="54" alt="设置"></p>
 
@@ -17,13 +17,29 @@ SlintMac OS 是为 Rockchip RK3528 打磨的 Linux 触控桌面。手指拖动�
 
 参考设备输出 **2048 × 1536 @ 60 Hz**。实际帧率取决于解码、图层和负载。项目基于现有 Armbian 系统，发布包不含系统镜像、引导程序或刷机工具。其他板卡请先阅读[硬件要求](docs/BUILD.md#参考设备与环境)。
 
+## v0.2.1 鼠标与实体键盘
+
+接上鼠标后，拖住标题栏移动窗口，拖住右下角调整大小。指向 B 站或抖音卡片、歌曲列表、队列或分页歌词，向下滚动翻到下一页，向上滚动返回。长段歌词仍可在页内滚动。触屏可继续使用原来的手势。
+
+| 快捷键 | 用途 |
+| --- | --- |
+| `Alt+Tab` / `Alt+Shift+Tab` | 在当前桌面切换窗口 |
+| `Ctrl+M` / `Ctrl+W` | 最小化 / 关闭当前窗口 |
+| `Ctrl+↑` / `Ctrl+←` / `Ctrl+→` | 调度中心 / 上一个桌面 / 下一个桌面 |
+| `Ctrl+空格` 或 `Alt+空格` | 打开桌面搜索，用方向键选择，回车打开 |
+| `Ctrl+F` | 在 B 站或曲库搜索，在抖音打开分享链接输入框 |
+| `Page Up` / `Page Down` | 在 B 站和抖音列表翻页 |
+| 空格 / `Esc` | 音乐播放或暂停 / 退出当前输入或面板 |
+
+编辑时输入框优先处理按键。B 站搜索框内用 `Ctrl+空格` 切换中英文。ARM64 包附带[可选 LinuxFB 优化](docs/RELEASE.md#可选的-linuxfb-输入优化)，目标是在参考屏上让鼠标移动和窗口拖动尽量稳定在 60 帧/秒。
+
 ## v0.2.0 图形加速
 
 Dock 滑动时只重绘发生变化的图标区域，窗口收束和还原减少了重复的背景绘制。沉浸播放时，Mali-450 可提前绘制下一帧唱片，CPU 同时处理歌词和频谱。没有可用 GPU 或下一帧未及时完成时，桌面会继续使用 CPU 绘制。详见[硬件分工与验证](docs/BUILD.md#gpu-唱片与离屏验证)。
 
 ## 从哪里开始
 
-- 想在盒子上体验，请先核对[参考设备和依赖](docs/BUILD.md#参考设备与环境)。[下载 ARM64 包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/download/v0.2.0/SlintMac-OS-v0.2.0-rk3528-arm64.tar.gz)，按[部署指南](docs/RELEASE.md)生成运行目录。
+- 想在盒子上体验，请先核对[参考设备和依赖](docs/BUILD.md#参考设备与环境)。[下载 ARM64 包](https://github.com/qiushuibaicheng/SlintMac-OS/releases/download/v0.2.1/SlintMac-OS-v0.2.1-rk3528-arm64.tar.gz)，按[部署指南](docs/RELEASE.md)生成运行目录。
 - 想改界面，从 [ui/app.slint](ui/app.slint) 打开，图标与默认静态壁纸在 [ui/assets/](ui/assets/)。
 - 想改交互，从 [主界面入口](src/desktop/main.py) 或 [启动器](src/system/launcher.py) 开始。在 [tests/](tests/) 能找到与功能同名的测试目录。
 

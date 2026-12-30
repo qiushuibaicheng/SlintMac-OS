@@ -1,3 +1,5 @@
+import { WheelArea } from "wheel.slint";
+
 export struct DouyinItem {
     id-text: string,
     title: string,
@@ -10,9 +12,10 @@ export struct DouyinItem {
 
 // A flick can end outside the original card. Only a short, stationary tap may
 // play or like a video. The gap between the thresholds absorbs finger drift.
-export component VideoTap inherits TouchArea {
+export component VideoTap inherits WheelArea {
     callback flip(int);
     callback tap();
+    turn(step) => { root.flip(step); }
     pointer-event(e) => {
         if self.enabled && e.kind == PointerEventKind.up
             && abs(self.mouse-y - self.pressed-y) > 52px
@@ -132,6 +135,7 @@ export component Douyin inherits Rectangle {
     in property <bool> motion;
     in-out property <bool> entering;
     in-out property <string> link;
+    callback shortcut(KeyEvent) -> EventResult;
     callback act(string, string);
     private property <bool> previous: !root.loading && root.page > 1;
     private property <bool> more: !root.loading && root.items.length >= 4;
@@ -178,10 +182,14 @@ export component Douyin inherits Rectangle {
                 x: 16px; width: parent.width - 32px; text: "粘贴抖音分享链接或完整分享文字，也可以用手机键盘发送";
                 overflow: elide; color: root.sub; font-size: 15px; vertical-alignment: center;
             }
-            field := TextInput {
+            FocusScope {
                 x: 15px; width: parent.width - 30px; height: parent.height;
-                text <=> root.link; color: root.ink; font-size: 16px;
-                single-line: true; vertical-alignment: center; accepted => { root.submit(); }
+                capture-key-pressed(e) => { return root.shortcut(e); }
+                field := TextInput {
+                    width: 100%; height: 100%;
+                    text <=> root.link; color: root.ink; font-size: 16px;
+                    single-line: true; vertical-alignment: center; accepted => { root.submit(); }
+                }
             }
         }
         Control { light: root.light; width: 76px; label: "清空"; available: root.link != ""; hit => { root.link = ""; field.focus(); } }

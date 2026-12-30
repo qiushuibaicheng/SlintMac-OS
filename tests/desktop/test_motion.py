@@ -338,6 +338,35 @@ class Animation(unittest.TestCase):
         self.packet(DROP)
         self.assertEqual(self.c.ws.frame(5),(140,90,640,460))
 
+    def test_stationary_drag_and_clamped_edge_do_not_flood_stage(self):
+        with patch("window_motion.time.monotonic", return_value=1.) as clock:
+            self.assertTrue(self.m.track(5,120,90,640,460))
+            self.packet(DRAG)
+            for _ in range(1000):
+                self.assertTrue(self.m.track(5,120,90,640,460))
+            self.quiet()
+            clock.return_value=1.7
+            self.assertTrue(self.m.track(5,120,90,640,460))
+            self.packet(MOVE)
+            self.quiet()
+
+    def test_full_channel_retries_latest_and_cancels_stale_move(self):
+        self.m.track(5,120,90,640,460)
+        self.packet(DRAG)
+        with patch.object(self.m,"send",return_value=False):
+            self.m.track(5,135,90,640,460)
+            self.m.track(5,156,95,640,460)
+        self.m.tick()
+        self.assertEqual(self.packet(MOVE)[6:10], self.m.box((156,95,640,460)))
+        self.m.tick()
+        self.quiet()
+        with patch.object(self.m,"send",return_value=False):
+            self.m.track(5,175,95,640,460)
+        self.assertFalse(self.m.track(-1,0,0,0,0))
+        self.packet(CANCEL)
+        self.m.tick()
+        self.quiet()
+
     def test_no_snapshots_for_credentials_and_reduced_motion(self):
         for field,value in (("motion",False),("bili_login_open",True),("selected_ssid","test"),("look_open",True)):
             with patch.object(self.a,field,value):

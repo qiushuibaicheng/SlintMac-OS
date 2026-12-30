@@ -360,6 +360,59 @@ class TestController(unittest.TestCase):
             self.app.run_action(f"{target}_char:{ch}")
         return self.app._ime_current
 
+    def foreground_bili_search(self):
+        a = self.app
+        a.active_tab, a.bili_search_open = 1, True
+        a.popover = 0
+        a.quick_open = a.finder_open = a.mission_open = a.bili_login_open = False
+        return a
+
+    def test_hardware_search_uses_existing_pinyin_and_respects_physical_case(self):
+        a = self.foreground_bili_search()
+        a.bili_text("N")
+        a.bili_text("i")
+        self.assertEqual(a.pinyin_buf, "ni")
+        a._accept_candidates(a._ime_current, "ni", ["你", "尼"])
+        a.bili_text("2")
+        self.assertEqual((a.bili_query, a.pinyin_buf), ("尼", ""))
+        a.kb_shift = True
+        a.ime_toggle()
+        for char in "Bv1+X":
+            a.bili_text(char)
+        self.assertEqual(a.bili_query, "尼Bv1+X")
+        a.run_action("bili_back")
+        self.assertEqual(a.bili_query, "尼Bv1+")
+
+    def test_hardware_first_candidate_before_lookup_and_cancel(self):
+        a = self.foreground_bili_search()
+        for char in "ni":
+            a.bili_text(char)
+        token = a._ime_current
+        a.bili_text("1")
+        a.bili_text("!")
+        a._accept_candidates(token, "ni", ["你"])
+        self.assertEqual(a.bili_query, "你!")
+        for char in "ha":
+            a.bili_text(char)
+        stale = a._ime_current
+        a.edit_bili_search(False)
+        a._accept_candidates(stale, "ha", ["哈"])
+        self.assertEqual((a.bili_query, a.pinyin_buf), (a._bili_keyword, ""))
+        self.assertFalse(a.bili_search_open)
+
+    def test_hardware_search_does_not_accept_hidden_or_non_text_input(self):
+        a = self.foreground_bili_search()
+        for char in ("", "\r", "\n", "\t", "\ue000", "double"):
+            a.bili_text(char)
+        for attr, value in (("bili_login_open", True), ("quick_open", True),
+                            ("finder_open", True), ("mission_open", True),
+                            ("popover", 1), ("bili_search_open", False), ("active_tab", 4)):
+            with patch.object(a, attr, value):
+                a.bili_text("x")
+                a.bili_text("8")
+        self.assertEqual((a.bili_query, a.pinyin_buf), ("", ""))
+        self.assertIsNone(a._ime_current)
+
     def test_ime_discards_stale_candidates_and_handles_backspace(self):
         self.app.finder_open = self.app.finder_keys = True
         n = self.type_pinyin("n")

@@ -1,6 +1,7 @@
 import { Sources } from "lx_sources.slint";
 import { Listening, Playhead } from "listening.slint";
 import { Level } from "shell.slint";
+import { WheelArea } from "wheel.slint";
 component Button inherits Rectangle {
     in property <string> label;
     in property <bool> bright;
@@ -208,8 +209,11 @@ export component Music inherits Rectangle {
                 }
                 if !self.ready && !self.can-promote : Text { x: 733px; width: parent.lookup ? 80px : 168px; color: root.sub; font-size: 13px; overflow: elide;
                     text: root.sites[i] + (parent.lookup ? "" : root.scope == 5 ? "  ·  暂不可播" : "  ·  仅资料"); horizontal-alignment: right; }
-                take := TouchArea {
+                take := WheelArea {
                     enabled: (!root.typing || i < 2) && !root.scanning && (!root.finding || parent.ready || parent.lookup);
+                    earlier: !root.typing && !root.finding && root.offset > 0;
+                    later: !root.typing && !root.finding && root.offset + 8 < root.hits;
+                    turn(n) => { root.action("page",n); }
                     clicked => { root.action(self.mouse-x >= 816px ? "play" : "select-song",root.offset+i); }
                 }
                 Rectangle {
@@ -460,7 +464,13 @@ export component Music inherits Rectangle {
                         if self.missing : Rectangle { x: parent.width - 77px; width: 72px; height: 27px; border-radius: 8px;
                             background: root.light ? #f2f2f7 : #32323f;
                             Text { text: "缺音频"; horizontal-alignment: center; font-size: 13px; color: root.sub; } }
-                        choose := TouchArea { enabled: !root.scanning && (!root.typing || i < 3); clicked => { root.action("play",root.offset+i); } }
+                        choose := WheelArea {
+                            enabled: !root.scanning && (!root.typing || i < 3);
+                            earlier: !root.typing && root.offset > 0;
+                            later: !root.typing && root.offset + 8 < root.hits;
+                            turn(n) => { root.action("page",n); }
+                            clicked => { root.action("play",root.offset+i); }
+                        }
                     }
                 }
                 if !root.typing && root.hits > 8 : Rectangle {
