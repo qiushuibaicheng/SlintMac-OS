@@ -1,0 +1,220 @@
+import { VideoTap } from "douyin.slint";
+
+export struct Film {
+    title: string,
+    meta: string,
+    author: string,
+    cover: image,
+    ready: bool,
+    blocked: string,
+}
+
+component HallButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> available: true;
+    in property <bool> active;
+    callback hit();
+    height: 46px;
+    border-radius: 13px;
+    background: pad.pressed ? #497088 : root.active ? #a8e6e1 :
+        pad.has-hover && root.available ? #31465c : #1b293b;
+    border-width: 1px;
+    border-color: root.active ? #c9fff7 : pad.has-hover && root.available ? #789aa8 : #ffffff12;
+    Text {
+        x: 9px; width: parent.width - 18px; height: parent.height; text: root.label;
+        color: !root.available ? #7c8b9e : root.active && !pad.pressed ? #092629 : #e9f1fc;
+        font-size: 17px; font-weight: 600; overflow: elide;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    pad := TouchArea { enabled: root.available; clicked => { root.hit(); } }
+}
+
+component FilmCard inherits Rectangle {
+    in property <Film> film;
+    in property <bool> episode;
+    in property <bool> selected;
+    in property <bool> available;
+    callback open();
+    callback qr();
+    callback flip(int);
+    private property <bool> highlight: root.selected || tap.has-hover || scan.has-hover;
+    private property <bool> blocked: root.film.blocked != "";
+    private property <length> poster-width: min(self.width * 0.40, (self.height - 24px) * 0.71);
+    private property <length> column: self.poster-width + 29px;
+    private property <length> space: self.width - self.column - 16px;
+    border-radius: 19px;
+    border-width: root.selected ? 3px : 1px;
+    border-color: root.highlight ? #a6efe4 : #304056;
+    background: tap.pressed ? #2b4552 : root.highlight ?
+        @linear-gradient(130deg, #203c4d, #18293b) : @linear-gradient(130deg, #1e2c40, #151e2d);
+
+    Rectangle {
+        x: 12px; y: 12px; width: root.poster-width; height: parent.height - 24px;
+        border-radius: 11px; clip: true;
+        background: @linear-gradient(150deg,#394d65,#233149,#142234);
+        if root.film.ready : Image {
+            width: 100%; height: 100%; source: root.film.cover; image-fit: cover;
+        }
+        if !root.film.ready : Rectangle {
+            width: 100%; height: 100%;
+            Path {
+                x: (parent.width - self.width)/2; y: parent.height/2 - 33px;
+                width: 44px; height: 44px; viewbox-width: 44; viewbox-height: 44;
+                stroke: #a1b6cb; stroke-width: 2px;
+                commands: "M4 7H40V37H4Z M11 7V37 M33 7V37 M4 17H11 M4 27H11 M33 17H40 M33 27H40 M11 22H33";
+            }
+            Text { y: parent.height/2 + 18px; height: 24px; width: parent.width;
+                text: "暂无封面"; horizontal-alignment: center; color: #b5c3d4; font-size: 14px; }
+        }
+    }
+    Text {
+        x: root.column; y: 19px; width: root.space; height: 59px;
+        text: root.film.title; wrap: word-wrap; overflow: elide;
+        color: #f5f8ff; font-size: root.width > 380px ? 22px : 20px; font-weight: 700;
+        vertical-alignment: top;
+    }
+    Text {
+        x: root.column; y: 83px; width: root.space; height: 25px;
+        text: root.film.meta; color: #a9dcd9; font-size: 16px; overflow: elide;
+    }
+    Text {
+        x: root.column; y: 111px; width: root.space; height: 26px;
+        text: root.film.author; color: #b3c1d5; font-size: 15px; overflow: elide;
+    }
+    if root.blocked : Text {
+        x: root.column; y: 143px; width: root.space; height: max(24px, parent.height - 212px);
+        text: root.film.blocked; wrap: word-wrap; overflow: elide;
+        color: #efc797; font-size: 14px; vertical-alignment: top;
+    }
+    if !root.blocked : Rectangle {
+        x: root.column; y: parent.height - 60px; width: root.space - 86px; height: 44px;
+        Path {
+            x: 0px; y: 14px; width: 14px; height: 16px; viewbox-width: 14; viewbox-height: 16;
+            fill: #a0e8df; commands: "M1 1L13 8L1 15Z";
+        }
+        Text { x: 21px; width: parent.width - self.x; height: parent.height;
+            vertical-alignment: center; color: #a0e8df; font-size: 16px; font-weight: 600;
+            text: root.episode ? "播放" : "选集"; }
+    }
+    tap := VideoTap {
+        enabled: root.available;
+        tap => { root.open(); }
+        flip(step) => { root.flip(step); }
+    }
+    Rectangle {
+        x: root.blocked ? root.column : parent.width - 102px;
+        width: root.blocked ? root.space : 86px; height: 44px; y: parent.height - 60px;
+        border-radius: 11px;
+        background: scan.pressed ? #32556b : scan.has-hover ? #38526a : #ffffff10;
+        border-color: #ffffff20; border-width: 1px;
+        Text { text: "官网扫码"; font-size: 15px; color: #dbe7f8;
+            horizontal-alignment: center; vertical-alignment: center; }
+        scan := VideoTap {
+            enabled: root.available;
+            tap => { root.qr(); }
+            flip(step) => { root.flip(step); }
+        }
+    }
+}
+
+export component FilmHall inherits Rectangle {
+    in property <[Film]> films;
+    in property <string> genre;
+    in property <string> query;
+    in property <string> album;
+    in property <string> status;
+    in property <int> page;
+    in property <bool> more;
+    in property <bool> busy;
+    in property <int> cursor: -1;
+    callback act(string,int);
+    private property <length> margin: clamp(self.width * 0.035, 30px, 62px);
+    private property <length> span: self.width - 2 * self.margin;
+    private property <length> gap: 16px;
+    private property <string> shelf: root.genre == "tv" ? "电视剧" : root.genre == "movie" ? "电影"
+        : root.genre == "cartoon" ? "动画片" : "纪录片";
+    private property <bool> previous: root.page > 1 && !root.busy;
+    private property <bool> next: root.more && !root.busy;
+    function turn(step: int) {
+        if step < 0 ? root.previous : root.next { root.act("page", step); }
+    }
+    background: @linear-gradient(148deg,#14253a,#0c1422,#090f19);
+    // This page owns all pointer input, including the gaps between cards.
+    VideoTap { flip(step) => { root.turn(step); } }
+    Rectangle {
+        x: root.margin; y: 24px; width: 44px; height: 44px; border-radius: 13px;
+        background: @linear-gradient(145deg,#c1f6e8,#6dc8c4);
+        Path { x: 9px; y: 9px; width: 26px; height: 26px;
+            viewbox-width: 26; viewbox-height: 26; fill: #102d36;
+            commands: "M3 3H7V23H3Z M11 3L25 13L11 23Z"; }
+    }
+    Text { x: root.margin + 57px; y: 19px; height: 54px; width: 125px;
+        text: "影视厅"; color: #f5f8ff; font-weight: 700; font-size: 29px; vertical-alignment: center; }
+    for label[i] in ["电视剧","电影","纪录片","动画片"] : HallButton {
+        x: root.margin + 184px + i * 105px; y: 23px; width: 95px;
+        label: label; active: root.query == "" && root.shelf == label;
+        hit => { root.act(i == 0 ? "tv" : i == 1 ? "movie" : i == 2 ? "doc" : "cartoon",0); }
+    }
+    HallButton { x: root.width - root.margin - 249px; y: 23px; width: 141px;
+        label: "搜索片名"; hit => { root.act("search",0); } }
+    HallButton { x: root.width - root.margin - 96px; y: 23px; width: 96px;
+        label: "返回"; hit => { root.act("back",0); } }
+    Rectangle { x: root.margin; y: 89px; width: root.span; height: 1px; background: #ffffff21; }
+    Text {
+        x: root.margin; y: 94px; height: 52px; width: root.span * 0.61;
+        text: root.album != "" ? root.album + "  ·  选集" : root.query != "" ?
+            "搜索结果  ·  " + root.query : root.shelf + "片库";
+        overflow: elide; vertical-alignment: center; color: #eef4ff; font-size: 21px; font-weight: 600;
+    }
+    if root.films.length > 0 : Text {
+        x: root.margin + root.span * 0.62; y: 94px; height: 52px; width: root.span * 0.38;
+        text: root.busy && root.status == "" ? "正在加载…" : root.status;
+        color: root.busy ? #a0e8df : #a9bad0; font-size: 15px; overflow: elide;
+        vertical-alignment: center; horizontal-alignment: right;
+    }
+    grid := Rectangle {
+        x: root.margin; y: 149px; width: root.span; height: parent.height - self.y - 89px;
+        private property <length> card-width: (self.width - 2 * root.gap) / 3;
+        private property <length> card-height: (self.height - root.gap) / 2;
+        for film[i] in root.films : FilmCard {
+            visible: i < 6;
+            x: mod(i,3) * (grid.card-width + root.gap); y: floor(i/3) * (grid.card-height + root.gap);
+            width: grid.card-width; height: grid.card-height;
+            film: film; episode: root.album != ""; selected: i == root.cursor; available: !root.busy;
+            open => { root.act("open",i); }
+            qr => { root.act("qr",i); }
+            flip(step) => { root.turn(step); }
+        }
+        if root.films.length == 0 : Rectangle {
+            width: 100%; height: 100%; border-radius: 19px; background: #121d2e;
+            border-color: #263950; border-width: 1px;
+            Text { width: parent.width; height: 43px; y: parent.height/2 - 76px;
+                text: root.busy ? "正在加载…" : root.album != "" ? "暂无可用分集" :
+                    root.query != "" ? "没有找到影片" : "暂无影片";
+                color: #f3f7ff; font-size: 24px; font-weight: 600; horizontal-alignment: center; }
+            Text { width: parent.width - 120px; x: 60px; height: 56px; y: parent.height/2 - 27px;
+                text: root.status; color: #afc0d6; font-size: 17px; wrap: word-wrap; overflow: elide;
+                horizontal-alignment: center; vertical-alignment: center; }
+            if !root.busy : HallButton {
+                x: (parent.width - self.width)/2; y: parent.height/2 + 45px; width: 129px;
+                active: true; label: "重试"; hit => { root.act("retry",0); }
+            }
+        }
+    }
+    Text {
+        x: root.margin; y: root.height - 89px; height: 89px; width: 190px; color: #cbdaec;
+        text: "央视网 · 公开片库"; font-size: 16px; font-weight: 600; vertical-alignment: center;
+    }
+    Text {
+        x: root.margin + 185px; y: root.height - 89px; height: 89px; width: root.span - 516px;
+        text: "方向键选择    ·    回车打开    ·    滚轮翻页    ·    Esc 返回";
+        color: #9bafc9; font-size: 15px; vertical-alignment: center; overflow: elide;
+    }
+    HallButton { x: root.width - root.margin - 318px; y: root.height - 67px; width: 101px;
+        label: "上一页"; available: root.previous; hit => { root.turn(-1); } }
+    Text { x: root.width - root.margin - 217px; y: root.height - 67px; width: 116px; height: 46px;
+        text: "第 " + max(1,root.page) + " 页"; font-size: 17px; color: #e6f0ff;
+        horizontal-alignment: center; vertical-alignment: center; }
+    HallButton { x: root.width - root.margin - 101px; y: root.height - 67px; width: 101px;
+        label: "下一页"; available: root.next; hit => { root.turn(1); } }
+}

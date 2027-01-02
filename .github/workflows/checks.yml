@@ -1,8 +1,5 @@
 name: Source checks
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: [push, pull_request]
 permissions:
   contents: read
 
@@ -17,27 +14,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
+      - name: Install CJK font and runtime test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y fonts-noto-cjk libpangocairo-1.0-0 python3-pil python3-cryptography
       - name: Check source set and test without local files
         run: python -B source_check.py --git --test
+      - name: Test LinkPad offline using the distribution Python
+        run: /usr/bin/python3 -B source_check.py --linkpad
       - name: Check shell scripts
-        run: for script in scripts/*.sh config/*.sh; do bash -n "$script" || exit 1; done
-
-      - name: Build and verify the source ZIP
-        run: |
-          python -B package_release.py --out "$RUNNER_TEMP/release"
-          cd "$RUNNER_TEMP/release"
-          sha256sum --check SHA256SUMS
-          unzip -q ./*-source.zip -d extracted
-          cd extracted/SlintMac-OS-*/
-          python -B source_check.py --stage "$RUNNER_TEMP/runtime"
-          cd "$RUNNER_TEMP/runtime"
-          test -x native_xsession.sh
-          test -x rkplay_session.sh
-          test -s assets/dock.rgba
-          test -s lyric-scenes.zst
-          test -f launcher.py
-          test -f main.py
-          test -f app.slint
-          test ! -e source_check.py
-          test ! -e test_desktop.py
-          python -B -c "import check_device; list(check_device.dependencies())"
+        run: for script in *.sh; do bash -n "$script" || exit 1; done

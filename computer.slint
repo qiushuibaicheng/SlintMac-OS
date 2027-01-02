@@ -1,0 +1,164 @@
+// Static vector monitor. The desktop compositor handles window animation.
+component Monitor inherits Rectangle {
+    in property <bool> online;
+    in property <bool> light;
+    in property <string> code;
+    width: self.height * 1.52;
+    // Machined foot, behind the display.
+    Rectangle {
+        x: parent.width * 0.29; y: parent.height - 5px;
+        width: parent.width * 0.42; height: 6px; border-radius: 3px;
+        background: root.light ? #28385018 : #00000035;
+    }
+    Rectangle {
+        x: parent.width * 0.413; y: parent.height * 0.79;
+        width: parent.width * 0.174; height: parent.height * 0.19;
+        background: @linear-gradient(180deg, #4b586f, #9caac3, #d9e2f2);
+    }
+    Rectangle {
+        x: parent.width * 0.32; y: parent.height - 5px;
+        width: parent.width * 0.36; height: 4px; border-radius: 2px;
+        background: @linear-gradient(180deg, #f5f9ff, #96a5ba);
+    }
+    Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height * 0.865;
+        border-radius: root.height * 0.065; border-color: #a2afc3; border-width: 1.5px;
+        background: #111723;
+        Rectangle {
+            x: root.height * 0.042; y: self.x; width: parent.width - 2 * self.x; height: parent.height - 2 * self.y;
+            border-radius: root.height * 0.031; clip: true;
+            background: root.code != "" ? @linear-gradient(140deg, #16458c, #242968) :
+                root.online ? @linear-gradient(130deg, #3ee5df, #358efa, #484ae0) :
+                    @linear-gradient(130deg, #b5cbdf, #7793b1, #506889);
+            if root.code == "" : Path {
+                width: parent.width; height: parent.height; viewbox-width: 180; viewbox-height: 100;
+                commands: "M 0 68 C 65 88 74 7 142 14 C 160 16 171 21 180 18 L 180 100 L 0 100 Z";
+                fill: root.online ? @linear-gradient(124deg, #0f5bcb, #6974ff, #b39bff) : #637899;
+            }
+            if root.code == "" : Path {
+                width: parent.width; height: parent.height; viewbox-width: 180; viewbox-height: 100;
+                commands: "M 0 91 C 67 53 111 109 180 43 L 180 100 L 0 100 Z";
+                fill: root.online ? @linear-gradient(120deg, #273dc2, #952ce1, #ff9ca2) : #445778;
+            }
+            if root.code == "" : Rectangle {
+                height: parent.height * 0.34; width: self.height;
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                for n in [0,1,2,3] : Rectangle {
+                    width: parent.width / 2 - 1px; height: self.width;
+                    x: mod(n,2) * (self.width + 2px); y: floor(n/2) * (self.height + 2px);
+                    background: #ffffffed;
+                }
+            }
+            if root.code != "" : Text {
+                text: root.code; font-size: root.height * 0.234; font-weight: 700;
+                color: white; letter-spacing: root.height * 0.022;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// The bridge owns discovery, authorization and timeouts. No repaint timer here.
+export component Computer inherits Rectangle {
+    in property <bool> light;
+    in property <bool> busy;
+    in property <bool> paired;
+    in property <string> device-name;
+    in property <string> availability: "looking";
+    in property <string> code;
+    in property <string> status;
+    callback action(string);
+    private property <bool> small: self.height < 455px;
+    private property <bool> online: availability == "ready" || availability == "paired";
+    private property <bool> looking: availability == "looking" && !busy;
+    private property <bool> verifying: busy && code != "";
+    private property <bool> trusted: paired || availability == "paired";
+    private property <color> ink: root.light ? #172135 : #f2f6ff;
+    private property <color> sub: root.light ? #56647b : #bdc8dc;
+    private property <string> message:
+        verifying ? "核对两端的六位数字，在电脑上点「允许并记住」" :
+        status != "" ? status :
+        busy ? "正在连接电脑…" :
+        looking ? "正在通过 WireGuard 查找电脑…" :
+        online ? (trusted ? "WireGuard  ·  已授权" : "WireGuard  ·  在线") :
+        availability == "busy" ? "其他设备正在使用这台电脑" :
+        availability == "full" ? "授权名额已满，请在电脑上管理已授权设备" :
+        availability == "offline" ? "电脑离线，请确认电脑上的 LinkPad 已打开" :
+        "暂时无法连接电脑";
+    background: root.light ? @linear-gradient(170deg, #e8f1ff, #f8f9fc, #f2f2fb) :
+        @linear-gradient(170deg, #152944, #182232, #1e2136);
+    border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;
+    clip: true;
+
+    Rectangle {
+        width: min(root.width - 34px, 610px); height: root.small ? 308px : 428px;
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        Monitor {
+            height: root.small ? 102px : 170px; x: (parent.width - self.width) / 2; y: 0;
+            online: root.online || root.busy; light: root.light;
+            code: root.verifying ? root.code : "";
+        }
+        title := Text {
+            y: root.small ? 110px : 190px; height: root.small ? 32px : 39px;
+            width: parent.width; overflow: elide;
+            text: root.device-name != "" ? root.device-name : "Windows 电脑";
+            font-size: root.small ? 22px : 27px; font-weight: 700;
+            color: device.pressed ? #488ffb : root.ink;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        device := TouchArea {
+            y: 0; height: title.y + title.height;
+            width: min(parent.width, max(280px, title.preferred-width + 32px));
+            x: (parent.width - self.width) / 2;
+            enabled: root.online && !root.busy;
+            clicked => { root.action("link-start"); }
+        }
+        Rectangle {
+            y: root.small ? 143px : 230px; height: root.small ? 45px : 55px;
+            width: parent.width;
+            if root.online && !root.busy : Rectangle {
+                height: 9px; width: 9px; border-radius: 4.5px;
+                x: max(0px,(parent.width - note.preferred-width) / 2 - 13px);
+                y: (parent.height - self.height) / 2;
+                background: root.light ? #18ad60 : #4ed68c;
+            }
+            note := Text {
+                x: root.online && !root.busy ? 18px : 0px; width: parent.width - self.x;
+                text: root.message; color: root.verifying ? root.ink : root.sub;
+                font-size: root.small ? 15px : 17px; horizontal-alignment: center;
+                vertical-alignment: center; wrap: word-wrap; overflow: elide;
+            }
+        }
+        Rectangle {
+            width: 216px; height: root.small ? 46px : 50px;
+            x: (parent.width - self.width) / 2; y: root.small ? 198px : 302px;
+            background: tap.pressed ? #135dc5 :
+                root.busy || root.looking ? (root.light ? #dce5f4 : #354361) :
+                @linear-gradient(180deg, #348bff, #1265dc);
+            border-radius: 15px;
+            Text {
+                text: root.busy ? "取消连接" : root.looking ? "正在查找…" :
+                    !root.online ? "刷新" : root.trusted ? "连接电脑" : "请求连接";
+                font-size: 17px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                color: (root.busy || root.looking) && !tap.pressed ? root.ink : white;
+            }
+            tap := TouchArea {
+                enabled: !root.looking;
+                private property <string> command: root.busy ? "link-stop" : root.online ? "link-start" : "link-refresh";
+                private property <string> armed;
+                // A discovery update under a held "Refresh" must not initiate a session.
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down { self.armed = self.command; }
+                    if e.kind == PointerEventKind.cancel { self.armed = ""; }
+                }
+                clicked => { if self.armed == self.command { root.action(self.command); } }
+            }
+        }
+        Text {
+            y: root.small ? 263px : 381px; width: parent.width; height: 26px; color: root.sub;
+            text: !root.online && !root.busy ? "LinkPad   ·   WireGuard 自动发现" :
+                "轻触点击     ·     双指滚动     ·     底部上滑退出";
+            font-size: 14px; horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+}

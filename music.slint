@@ -1,0 +1,551 @@
+import { Sources } from "lx_sources.slint";
+import { Listening, Playhead } from "listening.slint";
+import { Level } from "shell.slint";
+import { WheelArea } from "wheel.slint";
+component Button inherits Rectangle {
+    in property <string> label;
+    in property <bool> bright;
+    in property <bool> light;
+    callback hit();
+    height: 45px; border-radius: 13px;
+    background: touch.pressed ? #d03453 : bright ? #ee3e60 : light ? #eeeef4 : #383847;
+    Text { text: root.label; font-size: 16px; font-weight: 600; color: root.light && !root.bright && !touch.pressed ? #232433 : white;
+        horizontal-alignment: center; vertical-alignment: center; }
+    touch := TouchArea { clicked => { root.hit(); } }
+}
+
+component MusicKeys inherits Rectangle {
+    in property <bool> light;
+    in property <bool> submit;
+    callback action(string,int);
+    width: 560px; height: 293px;
+    private property <[int]> codes: [49,50,51,52,53,54,55,56,57,48,81,87,69,82,84,89,85,73,79,80,65,83,68,70,71,72,74,75,76,90,88,67,86,66,78,77];
+    for letter[i] in ["1","2","3","4","5","6","7","8","9","0","Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L","Z","X","C","V","B","N","M"] : Button {
+        x: (i < 20 ? mod(i,10) : i < 29 ? i - 19.5 : i - 27.5) * 56px + 3px;
+        y: (i < 10 ? 0 : i < 20 ? 1 : i < 29 ? 2 : 3) * 57px;
+        height: 49px; width: 50px; label: letter; light: root.light; hit => { root.action("key",parent.codes[i]); }
+    }
+    Button { x: 3px; y: 231px; width: 95px; height: 54px; label: "清空"; light: root.light; hit => { root.action("key",-2); } }
+    Button { x: 107px; y: 231px; width: 184px; height: 54px; label: "空格"; light: root.light; hit => { root.action("key",32); } }
+    Button { x: 300px; y: 231px; width: 106px; height: 54px; label: "退格"; light: root.light; hit => { root.action("key",-1); } }
+    Button { x: 415px; y: 231px; width: 142px; height: 54px; label: root.submit ? "搜索" : "完成"; bright: true;
+        hit => { root.action(root.submit ? "find" : "key",root.submit ? 0 : -3); } }
+}
+
+export component Music inherits Rectangle {
+    in property <bool> light;
+    in property <bool> tv-mode;
+    in property <bool> immersive;
+    in property <int> src-mode;
+    in property <bool> src-busy;
+    in property <bool> src-has-qr;
+    in property <int> src-received;
+    in property <bool> src-selected;
+    in property <bool> src-online;
+    in property <int> src-offset;
+    in property <int> src-total;
+    in property <image> src-qr;
+    in property <[string]> src-labels;
+    in property <[string]> src-notes;
+    in property <string> src-title;
+    in property <string> src-detail;
+    in property <string> src-tip;
+    in property <string> src-phone;
+    in property <string> src-origin;
+    in property <bool> embedded;
+    in property <image> wash;
+    in property <bool> has-wash;
+    in property <bool> disc;
+    in property <bool> masks;
+    in property <image> cover;
+    in property <string> lyric;
+    in property <string> next-line;
+    in property <string> wave;
+    in property <string> artist;
+    in property <string> headline;
+    in property <string> hint;
+    in property <string> route;
+    in property <int> seconds;
+    in property <string> elapsed;
+    in property <string> duration;
+    in property <float> progress;
+    in property <image> qr;
+    in property <bool> has-qr;
+    in property <bool> playing;
+    in property <bool> loading;
+    in property <bool> scanning;
+    in property <bool> remote;
+    in property <bool> adding;
+    in property <string> origin;
+    in property <string> phone;
+    in property <int> current;
+    in property <int> offset;
+    in property <int> count;
+    in property <int> volume;
+    in property <bool> muted;
+    in property <[string]> titles;
+    in property <[string]> names;
+    in property <[string]> artists;
+    in property <[string]> albums;
+    in property <[string]> times;
+    in property <[string]> sites;
+    in property <[bool]> likes;
+    in property <[string]> tabs;
+    in property <[string]> words;
+    in property <int> scope;
+    in property <bool> finding;
+    in property <int> active-row;
+    in property <int> selected-row;
+    in property <color> bg;
+    in property <color> glow;
+    in property <color> accent;
+    in property <string> mode;
+    in property <[string]> queue;
+    in property <[string]> queue-artists;
+    in property <int> queue-count;
+    in property <int> queue-current;
+    in property <int> queue-offset;
+    in property <[string]> lines;
+    in property <string> plain-text;
+    in property <int> plain-page;
+    in property <int> plain-pages;
+    in property <bool> show-lines;
+    in property <bool> mv;
+    in property <bool> mv-active;
+    in property <bool> has-lines;
+    in property <bool> online;
+    in property <string> online-note;
+    in property <bool> lx;
+    in property <int> lx-count;
+    in property <bool> typing;
+    in property <string> query;
+    in property <int> hits;
+    in property <[int]> refs;
+    in property <[image]> tiles;
+    in property <bool> card;
+    in property <string> card-title;
+    in property <string> card-artist;
+    in property <string> card-note;
+    in property <image> photo;
+    in property <bool> has-photo;
+    callback action(string,int);
+    callback adjust(int, bool);
+    private property <color> fg: light ? #1e2031 : #f6f6fb;
+    private property <color> sub: light ? #686979 : #b9b9cd;
+    private property <color> paint: light ? #dc284b : #ff7189;
+    // The desktop reserves its title bar before sizing this component.
+    // Keep eight rows per page and the original SingWon coordinates.
+    private property <length> page-width: tv-mode ? clamp(root.width - 64px, 956px, 1356px) : 956px;
+    private property <length> page-height: tv-mode ? clamp(root.height, 618px, 714px) : 634px;
+    private property <length> extra: page-width - 956px;
+    private property <length> rise: page-height - 634px;
+    private property <length> row-step: 47px + rise / 8;
+    private property <length> sidebar: 346px + extra / 5;
+    private property <length> artist-x: 313px + extra * 0.42;
+    private property <length> album-x: 462px + extra * 0.67;
+    private property <length> time-x: 625px + extra;
+    clip: true;
+    background: root.immersive ? root.bg : root.light ? #fdfdff : #21212b;
+    TouchArea { }
+    private property <bool> browsing: root.online && !root.immersive && root.src-mode == 0 && !root.adding && !root.card;
+    private property <bool> info-only: root.browsing && root.query != "" && root.hits > 0 && root.refs.length > 0 && root.refs[0] == -1 && root.current < 0;
+    if root.browsing : Rectangle {
+        width: root.page-width; height: root.page-height;
+        y: (parent.height - self.height) / 2;
+        background: root.light ? #fdfdff : #21212b;
+        TouchArea { }
+        Image { x: 21px; y: 14px; width: 44px; height: 44px; source: @image-url("assets/music.png"); }
+        Text { x: 74px; y: 14px; width: 90px; height: 44px; text: "在线搜索"; vertical-alignment: center; font-size: 20px; font-weight: 700; color: root.fg; }
+        Rectangle {
+            x: 173px; y: 14px; width: 358px + root.extra * 0.6; height: 44px; border-radius: 14px;
+            background: root.light ? #f1f1f6 : #32323f;
+            border-width: 1.5px; border-color: root.typing ? root.paint : transparent;
+            Path { x: 15px; y: 12px; width: 19px; height: 19px; viewbox-width: 24; viewbox-height: 24;
+                stroke: root.typing ? root.paint : root.sub; stroke-width: 2px;
+                commands: "M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10M16 16L23 23"; }
+            Text { x: 44px; width: parent.width - 97px; font-size: 16px; overflow: elide;
+                color: root.query == "" ? root.sub : root.fg;
+                text: root.query == "" ? (root.scope == 5 ? "在喜欢中查找" : "歌名、歌手或专辑") : root.query; }
+            TouchArea { clicked => { root.action("key",root.typing ? -3 : 0); } }
+            if root.query != "" : Rectangle { x: parent.width - 49px; width: 49px;
+                Text { color: root.paint; font-size: 14px; horizontal-alignment: center; text: "清空"; }
+                TouchArea { clicked => { root.action("key",-2); } }
+            }
+        }
+        Button { x: 540px + root.extra * 0.6; y: 14px; width: 82px; height: 44px; light: root.light; bright: true;
+            label: root.finding ? "取消" : root.scope == 5 || root.scope == 1 ? "查找" : "搜索";
+            hit => { root.action(root.finding ? "find-cancel" : root.query == "" ? "key" : "find",0); } }
+        Button { x: parent.width - 263px; y: 14px; width: 122px; height: 44px; light: root.light;
+            label: root.remote ? "播放队列" : "我的音乐"; hit => { root.action("catalog",0); } }
+        Button { x: parent.width - 130px; y: 14px; width: 107px; height: 44px; light: root.light; label: "自定义源"; hit => { root.action("src-open",0); } }
+
+        for label[i] in root.tabs : Rectangle {
+            x: 17px + i * (self.width + 2px); y: 68px; width: 72px + root.extra / 14; height: 44px;
+            Text { text: label; height: 40px; y: 0; font-size: 16px; horizontal-alignment: center;
+                font-weight: i == root.scope ? 700 : 500; color: i == root.scope || tab.pressed ? root.paint : root.sub; }
+            if i == root.scope : Rectangle { y: 40px; width: 42px; height: 3px; border-radius: 2px; background: root.paint; }
+            tab := TouchArea { clicked => { root.action("scope",i); } }
+        }
+        Text { x: 468px + root.extra / 2; y: 66px; height: 44px; width: parent.width - self.x - 29px; text: root.online-note;
+            color: root.finding ? root.paint : root.sub; font-size: 14px; overflow: elide; horizontal-alignment: right; }
+        if root.hits > 0 : Rectangle {
+            x: 20px; y: 118px; width: parent.width - 40px; height: 35px; border-radius: 10px;
+            background: root.light ? #f0f0f5 : #30303c;
+            for word[k] in ["#","歌曲名","艺术家","专辑名","时长"] : Text {
+                x: [16px,50px,root.artist-x,root.album-x,root.time-x][k];
+                width: 65px; color: root.sub; text: word; font-size: root.tv-mode ? 16px : 14px;
+            }
+        }
+        Rectangle {
+            x: 20px; y: 156px; width: parent.width - 40px; height: root.typing ? 94px : 8 * root.row-step; clip: true;
+            for title[i] in root.names : Rectangle {
+                private property <length> step: root.typing ? 47px : root.row-step;
+                y: i * self.step; height: self.step - 1px; border-radius: 9px;
+                private property <bool> ready: root.refs[i] >= 0;
+                private property <bool> lookup: root.refs[i] <= -2;
+                private property <bool> current-song: root.active-row == i;
+                private property <bool> can-promote: (self.ready || root.refs[i] == -3)
+                    && !self.current-song && root.current >= 0 && !root.loading && !root.scanning;
+                background: take.pressed || root.selected-row == i || self.current-song ? (root.light ? #ffe6eb : #553041)
+                    : take.has-hover ? (root.light ? #f4f4f9 : #2d2d3a) : transparent;
+                Text { x: 3px; width: 36px; font-size: 14px; color: root.sub;
+                    text: parent.current-song ? "♫" : "" + (root.offset + i + 1); horizontal-alignment: center; }
+                Text { x: 50px; width: root.artist-x - 63px; font-size: root.tv-mode ? 18px : 16px; text: title;
+                    color: parent.current-song ? root.paint : root.fg; font-weight: 600; overflow: elide; }
+                Text { x: root.artist-x; width: root.album-x - self.x - 11px;
+                    font-size: root.tv-mode ? 17px : 15px; text: root.artists[i]; color: root.fg; overflow: elide; }
+                Text { x: root.album-x; width: root.time-x - self.x - 12px;
+                    font-size: root.tv-mode ? 17px : 15px; text: root.albums[i]; color: root.sub; overflow: elide; }
+                Text { x: root.time-x; width: 61px; font-size: 14px; text: root.times[i]; color: root.sub; overflow: elide; }
+                if self.ready || self.lookup : Rectangle {
+                    x: parent.width - 91px; width: 78px; height: 31px; border-radius: 10px;
+                    background: root.light ? #ffe5ec : #522d3c;
+                    Text { color: root.paint; font-size: 14px; font-weight: 600; horizontal-alignment: center;
+                        text: root.active-row == i ? (root.loading ? "缓冲中" : root.playing ? "暂停" : "继续") : "播放"; }
+                }
+                if !self.ready && !self.can-promote : Text { x: parent.width - 183px; width: parent.lookup ? 80px : 168px; color: root.sub; font-size: 13px; overflow: elide;
+                    text: root.sites[i] + (parent.lookup ? "" : root.scope == 5 ? "  ·  暂不可播" : "  ·  仅资料"); horizontal-alignment: right; }
+                take := WheelArea {
+                    enabled: (!root.typing || i < 2) && !root.scanning && (!root.finding || parent.ready || parent.lookup);
+                    earlier: !root.typing && !root.finding && root.offset > 0;
+                    later: !root.typing && !root.finding && root.offset + 8 < root.hits;
+                    turn(n) => { root.action("page",n); }
+                    clicked => { root.action(self.mouse-x >= self.width - 100px ? "play" : "select-song",root.offset+i); }
+                }
+                Rectangle {
+                    x: parent.width - 235px; width: 50px; border-radius: 12px;
+                    background: heart.pressed ? #ef456029 : transparent;
+                    Path { width: 19px; height: 18px; viewbox-width: 24; viewbox-height: 22;
+                        commands: "M12 20.5 C10 18.8 1.4 13.1 1.4 7.2 C1.4 1.4 8.1 -0.4 12 4.5 C16 -0.4 22.6 1.4 22.6 7.2 C22.6 13.1 14 18.8 12 20.5 Z";
+                        stroke: root.likes[i] ? root.paint : root.sub; stroke-width: 1.8px;
+                        fill: root.likes[i] ? root.paint : transparent; }
+                    heart := TouchArea { enabled: !root.typing || i < 2; clicked => { root.action("like",root.offset+i); } }
+                }
+                if self.can-promote : Rectangle {
+                    x: parent.width - 182px; width: 80px; border-radius: 12px;
+                    background: promote.pressed ? #ef456029 : transparent;
+                    Text { color: root.paint; text: "下一首"; font-size: 14px; horizontal-alignment: center; }
+                    promote := TouchArea { clicked => { root.action("play-next",root.offset+i); } }
+                }
+            }
+            if root.hits == 0 && !root.typing : Rectangle {
+                height: 256px;
+                for n[i] in [17,36,55,32,75,48,30,16] : Rectangle {
+                    x: (parent.width - 122px)/2 + i * 16px; y: 42px - n * 0.5px;
+                    width: 9px; height: n * 1px; border-radius: 4px;
+                    background: @linear-gradient(180deg,#ff9282,#ed2e60); }
+                Text { y: 96px; height: 42px; horizontal-alignment: center; font-weight: 700; color: root.fg; font-size: 23px;
+                    text: root.finding ? "正在查找歌曲…" : root.query != "" ? "没有找到匹配的歌曲" : root.scope == 5 ? "还没有喜欢的歌曲" :
+                          root.scope == 1 ? "还没有连接曲库" : "想听什么？"; }
+                Text { y: 140px; height: 35px; horizontal-alignment: center; color: root.sub; font-size: 16px;
+                    text: root.query != "" ? "试试其他歌名或歌手" : root.scope == 5 ? "轻点搜索结果旁的爱心，歌曲就会出现在这里" :
+                          root.scope == 1 ? "可以从在线搜索开始，或在「我的音乐」中添加歌单" : "按歌名、歌手或拼音搜索，点爱心留到下次听"; }
+                if !root.finding : Rectangle {
+                    width: root.scope == 5 ? 148px : 310px; height: 48px; y: 199px;
+                    Button { x: 0; width: 148px; bright: true; label: "搜索歌曲";
+                        hit => { root.action("start-search",0); } }
+                    if root.scope != 5 : Button { x: 162px; width: 148px; light: root.light; label: "查看喜欢";
+                        hit => { root.action("scope",5); } }
+                }
+            }
+        }
+        if !root.typing : Rectangle {
+            y: parent.height - self.height; height: 96px;
+            Rectangle { y: 0; height: 1px; background: root.light ? #e1e1ea : #393948; }
+            Rectangle { x: 24px; y: 15px; width: 64px; height: 64px; border-radius: 13px; clip: true;
+                background: @linear-gradient(140deg,root.glow,root.bg);
+                if root.embedded : Image { width: 100%; height: 100%; source: root.cover; image-fit: ImageFit.cover; }
+                if !root.embedded : Text { text: "♫"; font-size: 32px; color: root.accent; horizontal-alignment: center; }
+                TouchArea { clicked => { root.action("scene",0); } }
+            }
+            Text { x: 104px; y: 14px; width: 275px + root.extra / 2; height: 31px; text: root.info-only ? "未匹配到可播放版本" : root.headline; overflow: elide; color: root.fg; font-weight: 600; font-size: root.tv-mode ? 18px : 16px; }
+            Text { x: 104px; y: 45px; width: root.tv-mode ? 245px + root.extra / 3 : 277px; height: 29px; text: root.hint != "" ? root.hint : root.loading ? "正在缓冲…" : root.info-only ? "点「可播放」查看已有音频" : root.count > 0 ? root.artist : "点歌曲开始播放";
+                color: root.hint != "" ? root.paint : root.sub; font-size: 14px; overflow: elide; }
+            for n in [0,1,2] : Rectangle {
+                x: 384px + root.extra / 2 + n * 64px; y: 10px; width: 48px; height: 48px; border-radius: 24px;
+                background: act.pressed ? #db3451 : n == 1 ? #ee3e60 : transparent;
+                opacity: root.count == 0 ? 0.45 : 1;
+                Path { width: 24px; height: 24px; viewbox-width: 32; viewbox-height: 32; fill: n == 1 || act.pressed ? white : root.fg;
+                    commands: n == 0 ? "M3 5H7V27H3Z M28 4L8 16L28 28Z" : n == 2 ? "M25 5H29V27H25Z M4 4L24 16L4 28Z" :
+                    root.loading ? "M6 6H26V26H6Z" : root.playing ? "M6 3H13V29H6Z M19 3H26V29H19Z" : "M7 2L29 16L7 30Z"; }
+                act := TouchArea { enabled: root.count > 0 && !root.scanning; clicked => { root.action(n == 0 ? "prev" : n == 2 ? "next" : root.loading ? "cancel" : "toggle",0); } }
+            }
+            Text { x: mini.x - 49px; y: 60px; width: 52px; height: 24px; font-size: 12px; text: mini.preview == "" ? root.elapsed : mini.preview; color: root.sub; }
+            mini := Playhead { x: 406px + root.extra / 3; y: 55px; width: 163px + root.extra / 3; height: 34px;
+                progress: root.progress; seconds: root.seconds; track: root.current;
+                accent: root.paint; rail: root.light ? #d6d4df : #58586b;
+                seek(v) => { root.action("seek",v); } }
+            Text { x: mini.x + mini.width + 12px; y: 60px; width: 55px; height: 24px; font-size: 12px; text: root.duration; color: root.sub; }
+            if root.hits > 8 : Rectangle {
+                x: parent.width - 285px; width: 261px;
+                Button { x: 0; width: 85px; label: "上一页"; light: root.light; opacity: root.offset > 0 ? 1 : 0.45; hit => { root.action("page",-1); } }
+                Text { x: 85px; width: 91px; font-size: 15px; text: (root.offset/8 + 1) + " / " + ceil(root.hits/8); horizontal-alignment: center; color: root.sub; }
+                Button { x: 176px; width: 85px; label: "下一页"; light: root.light; opacity: root.offset + 8 < root.hits ? 1 : 0.45; hit => { root.action("page",1); } }
+            }
+            if root.hits <= 8 && root.current >= 0 : Button { x: parent.width - 138px; width: 114px; label: "播放页"; light: root.light; hit => { root.action("scene",0); } }
+            Rectangle { x: 567px + root.extra / 2; y: 8px; width: 100px; height: 50px; border-radius: 13px;
+                background: mode-pad.pressed ? #ed3e6025 : transparent;
+                Text { text: root.mode; color: root.paint; font-size: 14px; font-weight: 600; horizontal-alignment: center; }
+                mode-pad := TouchArea { clicked => { root.action("mode",0); } }
+            }
+        }
+        if root.typing : Rectangle {
+            x: 25px; y: 258px; width: parent.width - 50px; height: 48px;
+            if root.words.length == 0 : Text { color: root.sub; font-size: 15px; horizontal-alignment: center;
+                text: "可用拼音直接搜索，或用手机键盘输入中文"; }
+            for word[i] in root.words : Rectangle {
+                x: i * (self.width + 7px); width: 145px + root.extra / 6; height: 44px; border-radius: 12px;
+                background: word-pad.pressed ? #e93a62 : root.light ? #f2f2f7 : #343442;
+                Text { width: parent.width - 10px; text: word; font-size: 16px; overflow: elide; horizontal-alignment: center;
+                    color: word-pad.pressed ? white : i == 0 ? root.paint : root.fg; }
+                word-pad := TouchArea { clicked => { root.action("word",i); } }
+            }
+        }
+        if root.typing : MusicKeys { y: 318px + max(0px, root.rise / 2); light: root.light; submit: root.query != ""; action(a,n) => { root.action(a,n); } }
+    }
+    if !root.immersive && !root.browsing : Rectangle {
+        width: root.page-width; height: root.page-height;
+        y: (parent.height - self.height) / 2;
+        background: root.light ? #fdfdff : #21212b;
+        TouchArea { }
+        Rectangle {
+            x: 1px; y: 1px; width: root.sidebar; height: parent.height - 2px;
+            border-radius: 24px; background: root.light ? #f2eff6 : #2a2937;
+            Rectangle { x: parent.width - 23px; width: 23px; background: parent.background; }
+        }
+        Image { x: 24px; y: 11px; width: 40px; height: 40px; source: @image-url("assets/music.png"); }
+        Text { x: 74px; y: 11px; width: 100px; height: 40px; text: "我的音乐"; color: root.fg; font-size: 19px; font-weight: 700; }
+        Text { x: root.sidebar - 168px; y: 10px; height: 44px; width: 146px; horizontal-alignment: right; text: root.mode; font-size: 15px; color: root.paint;
+            TouchArea { clicked => { root.action("mode",0); } } }
+        Rectangle {
+            x: (root.sidebar - self.width) / 2; y: 76px; width: 238px + root.rise; height: self.width; border-radius: 20px; clip: true;
+            background: @linear-gradient(140deg,root.glow,root.bg);
+            if root.embedded : Image { width: 100%; height: 100%; source: root.cover; image-fit: contain; }
+            if !root.embedded : Text { text: "♫"; font-size: 88px; color: root.accent; horizontal-alignment: center; }
+            Rectangle { x: parent.width - 127px; y: parent.height - 53px; width: 115px; height: 40px; border-radius: 20px; background: #23152bc7;
+                Text { color: white; text: "沉浸播放"; horizontal-alignment: center; font-size: 15px; font-weight: 600; }
+            }
+            TouchArea { clicked => { root.action("scene",0); } }
+        }
+        Text { x: 21px; y: 331px + root.rise; height: 35px; width: root.sidebar - 42px; color: root.fg; font-weight: 700; font-size: 21px; text: root.headline;
+            overflow: elide; horizontal-alignment: center; }
+        Text { x: 26px; y: 367px + root.rise; height: 24px; width: root.sidebar - 52px; color: root.sub; font-size: root.tv-mode ? 16px : 14px; text: root.artist != "" && root.count > 0 ? root.artist : root.online ? "在线音乐" : root.remote ? "播放队列" : "本机音乐"; overflow: elide; horizontal-alignment: center; }
+        local-scrub := Playhead { x: 30px; y: 393px + root.rise; width: root.sidebar - 60px; height: 43px;
+            progress: root.progress; seconds: root.seconds; track: root.current;
+            accent: root.paint; rail: root.light ? #d6d4df : #58586b;
+            seek(v) => { root.action("seek",v); } }
+        for t[i] in [local-scrub.preview == "" ? root.elapsed : local-scrub.preview,root.duration] : Text { x: 30px + i * (local-scrub.width - self.width); y: local-scrub.y + 30px; width: 78px; height: 23px; text: t; color: root.sub;
+            font-size: 13px; horizontal-alignment: i == 0 ? left : right; }
+        for n in [0,1,2] : Rectangle {
+            x: (root.sidebar - 238px) / 2 + n * 86px; y: 453px + root.rise; width: 66px; height: self.width; border-radius: 33px;
+            background: pad.pressed ? #d82a4d : n == 1 ? #ef3e60 : transparent;
+            opacity: root.count == 0 || root.scanning ? 0.45 : 1;
+            Path { width: 29px; height: 29px; x: 18px; y: 18px; viewbox-width: 32; viewbox-height: 32;
+                fill: n == 1 || pad.pressed ? white : root.fg;
+                commands: n == 0 ? "M3 5H7V27H3Z M28 4L8 16L28 28Z" : n == 2 ? "M25 5H29V27H25Z M4 4L24 16L4 28Z" :
+                    root.loading ? "M6 6H26V26H6Z" : root.playing ? "M6 3H13V29H6Z M19 3H26V29H19Z" : "M7 2L29 16L7 30Z"; }
+            pad := TouchArea { enabled: root.count > 0 && !root.scanning;
+                clicked => { root.action(n == 0 ? "prev" : n == 2 ? "next" : root.loading ? "cancel" : "toggle",0); } }
+        }
+        Level { x: 27px; y: 536px + root.rise; width: root.sidebar - 54px; light: root.light; amount: root.volume; quiet: root.muted;
+            title: root.route == "" ? "音量" : root.route; adjusted(n) => { root.adjust(n,false); } tapped => { root.adjust(root.volume,!root.muted); } }
+
+        if root.src-mode > 0 : Sources {
+            x: root.sidebar + 25px; y: (parent.height - self.height) / 2; width: parent.width - self.x - 25px; height: 590px;
+            light: root.light;
+            mode: root.src-mode;
+            busy: root.src-busy;
+            has-qr: root.src-has-qr;
+            received: root.src-received;
+            selected: root.src-selected;
+            online: root.src-online;
+            offset: root.src-offset;
+            total: root.src-total;
+            qr: root.src-qr;
+            labels: root.src-labels;
+            notes: root.src-notes;
+            title: root.src-title;
+            detail: root.src-detail;
+            tip: root.src-tip;
+            phone: root.src-phone;
+            origin: root.src-origin;
+            action(a,n) => { root.action(a,n); }
+        }
+        if root.src-mode == 0 : Rectangle {
+            x: root.sidebar + 25px; y: 22px; width: parent.width - self.x - 25px; height: 590px + root.rise;
+            if root.adding : Text { x: 4px; y: 3px; height: 44px; font-size: 23px; font-weight: 700; color: root.fg; text: "添加歌单"; }
+            if !root.adding && !root.card : Rectangle {
+                x: 0; y: 1px; height: 45px; width: parent.width - 318px; border-radius: 13px;
+                background: root.light ? #eeeef4 : #30303d;
+                for title[i] in [root.remote ? "播放队列" : "我的音乐", "在线搜索"] : Rectangle {
+                    x: 3px + i * self.width; width: (parent.width - 6px) / 2; height: 39px; border-radius: 11px;
+                    background: i == 0 ? (root.light ? #ffffff : #505061) : transparent;
+                    Text { text: title; color: i == 0 ? root.fg : root.sub; font-size: 16px;
+                        font-weight: 600; horizontal-alignment: center; }
+                    TouchArea { clicked => { root.action("catalog",i == 0 ? 0 : 2); } }
+                }
+            }
+            if !root.adding && !root.card : Button { x: parent.width - 310px; width: 88px; y: 1px; light: root.light;
+                label: root.remote ? "回到本机" : "刷新"; hit => { root.action("refresh",0); } }
+            if !root.adding && !root.card : Button { x: parent.width - 214px; y: 1px; width: 99px;
+                label: "自定义源"; light: root.light; hit => { root.action("src-open",0); } }
+            if !root.card : Button { x: parent.width - 107px; y: 1px; width: 107px; label: root.adding ? "取消" : "添加链接"; bright: !root.adding; light: root.light;
+                hit => { root.action(root.adding ? "back" : "add",0); } }
+            if root.adding : Text { x: 5px; y: 55px; width: parent.width - 10px; height: 39px; wrap: word-wrap;
+                text: root.hint != "" ? root.hint : root.scanning ? "正在读取歌单…" : "支持同一站点的 M3U / M3U8 歌单，或音频文件直链";
+                color: root.hint == "" ? root.sub : root.paint; font-size: 15px; }
+            if root.adding : Rectangle {
+                y: 111px + min(0px, root.rise); height: 476px;
+                if root.has-qr : Image { y: 1px; width: 180px; height: self.width; source: root.qr; image-rendering: pixelated; }
+                Text { y: root.has-qr ? 194px : 86px; height: 26px; text: root.phone; color: root.sub; font-size: 15px; horizontal-alignment: center; }
+                Text { y: 228px; height: 30px; text: "手机扫码打开键盘，粘贴链接后点发送"; color: root.fg; font-size: 18px; font-weight: 600; horizontal-alignment: center; }
+                Rectangle {
+                    x: 12px; width: parent.width - 24px; y: 279px; height: 56px; border-radius: 13px; background: root.light ? #efeff6 : #343342;
+                    Text { x: 16px; width: parent.width - 93px; overflow: elide; font-size: 16px; color: root.origin == "" ? root.sub : root.fg;
+                        text: root.origin == "" ? "等待手机发送链接" : root.origin; }
+                    Text { x: parent.width - 73px; width: 73px; text: "清空"; font-size: 16px; color: root.paint; horizontal-alignment: center;
+                        TouchArea { clicked => { root.action("clear",0); } } }
+                }
+                Button { y: 358px; width: 184px; label: root.scanning ? "取消连接" : "连接曲库"; light: root.light; bright: true;
+                    hit => { root.action(root.scanning ? "cancel" : "connect",0); } }
+                Text { y: 420px; height: 48px; width: parent.width - 18px; wrap: word-wrap; color: root.sub; font-size: 14px;
+                    text: "仅在可信网络使用手机键盘。链接只保留在本次桌面会话。"; horizontal-alignment: center; }
+            }
+            if !root.adding && !root.card : Rectangle {
+                Rectangle {
+                    x: 0; y: 61px; width: parent.width; height: 48px; border-radius: 14px;
+                    background: root.light ? #f2f2f7 : #31313e;
+                    border-width: 1.5px; border-color: root.typing ? root.paint : transparent;
+                    Path { x: 16px; y: 14px; width: 19px; height: 19px; viewbox-width: 24; viewbox-height: 24;
+                        stroke: root.typing ? root.paint : root.sub; stroke-width: 2px;
+                        commands: "M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10M16 16L23 23"; }
+                    Text { x: 46px; width: parent.width - 110px; font-size: 16px; overflow: elide;
+                        color: root.query == "" ? root.sub : root.fg; text: root.query == "" ? "搜索歌名、歌手或拼音首字母" : root.query; }
+                    TouchArea { clicked => { root.action("key",root.typing ? -3 : 0); } }
+                    if root.query != "" : Text { x: parent.width - 66px; width: 66px; color: root.paint; font-size: 15px;
+                        horizontal-alignment: center; text: "清除"; TouchArea { clicked => { root.action("key",-2); } } }
+                }
+                Text { x: 7px; y: 113px; width: parent.width - 12px; height: 32px; font-size: 14px; overflow: elide;
+                    color: root.hint == "" ? root.sub : root.paint;
+                    text: root.hint != "" ? root.hint : root.scanning ? "正在读取曲库…" :
+                        root.hits == 0 && root.query != "" ? "没有匹配的歌曲，试试其他关键词" :
+                        root.hits + " 首" + (root.lx ? "    ·    点「缺音频」查看封面和导入方式" :
+                            root.typing ? "    ·    也可以用手机键盘输入中文" : ""); }
+                if root.hits == 0 && !root.typing : Rectangle {
+                    y: 168px; height: 349px;
+                    for n[i] in [19,38,56,35,70,44,28,16] : Rectangle {
+                        x: (parent.width - 122px)/2 + i * 16px; width: 9px; y: 80px - n * 0.5px; height: n * 1px;
+                        border-radius: 4px; background: @linear-gradient(180deg,#ff987c,#ec3769); }
+                    Text { y: 146px; height: 38px; font-size: 20px; font-weight: 600; color: root.fg; horizontal-alignment: center;
+                        text: root.query == "" ? "还没有歌曲" : "没有找到歌曲"; }
+                    Text { y: 192px; height: 30px; font-size: 15px; color: root.sub; horizontal-alignment: center;
+                        text: root.query == "" ? "支持 MP3、FLAC、M4A、WAV 等格式" : "当前只搜索所选歌单"; }
+                    Button { y: 259px; width: 182px; light: root.light; label: root.query == "" ? "打开收件箱" : "显示全部";
+                        hit => { root.action(root.query == "" ? "inbox" : "reset",0); } }
+                }
+                Rectangle {
+                    y: 146px; height: (root.typing ? 3 : 8) * root.row-step; clip: true;
+                    for title[i] in root.titles : Rectangle {
+                        y: i * root.row-step; height: root.row-step - 2px; border-radius: 11px;
+                        private property <bool> missing: root.refs[i] < 0;
+                        private property <bool> active: !root.online && !self.missing && root.refs[i] == root.current;
+                        background: choose.pressed ? #f365832e : self.active ? (root.light ? #ffe5eb : #563344) : transparent;
+                        if root.lx && root.tiles[i].width > 0 : Rectangle {
+                            x: 6px; width: 36px; height: 36px; border-radius: 7px; clip: true;
+                            Image { source: root.tiles[i]; width: 100%; height: 100%; image-fit: contain; }
+                        }
+                        if !root.lx || root.tiles[i].width == 0 : Text { width: 49px; x: 0; text: "" + (i + root.offset + 1); horizontal-alignment: center; color: parent.active ? root.paint : root.sub; font-size: 14px; }
+                        Text { x: 53px; width: parent.width - (parent.missing ? 141px : 65px); font-size: root.tv-mode ? 19px : 17px; overflow: elide; text: title;
+                            color: parent.active ? root.paint : root.fg; font-weight: parent.active ? 700 : 500; }
+                        if self.missing : Rectangle { x: parent.width - 77px; width: 72px; height: 27px; border-radius: 8px;
+                            background: root.light ? #f2f2f7 : #32323f;
+                            Text { text: "缺音频"; horizontal-alignment: center; font-size: 13px; color: root.sub; } }
+                        choose := WheelArea {
+                            enabled: !root.scanning && (!root.typing || i < 3);
+                            earlier: !root.typing && root.offset > 0;
+                            later: !root.typing && root.offset + 8 < root.hits;
+                            turn(n) => { root.action("page",n); }
+                            clicked => { root.action("play",root.offset+i); }
+                        }
+                    }
+                }
+                if !root.typing && root.hits > 8 : Rectangle {
+                    y: parent.height - 48px; height: 45px;
+                    Button { x: 0; width: 101px; opacity: root.offset == 0 ? 0.5 : 1; label: "上一页"; light: root.light; hit => { root.action("page",-1); } }
+                    Text { font-size: 15px; text: (root.offset / 8 + 1) + " / " + ceil(root.hits / 8);
+                        color: root.sub; horizontal-alignment: center; }
+                    Button { x: parent.width - 101px; width: 101px; opacity: root.offset + 8 >= root.hits ? 0.5 : 1;
+                        label: "下一页"; light: root.light; hit => { root.action("page",1); } }
+                }
+                if root.typing : MusicKeys { y: parent.height - self.height; light: root.light; action(a,n) => { root.action(a,n); } }
+            }
+            if root.card : Rectangle {
+                Button { x: 0; y: 1px; width: 91px; label: "返回"; light: root.light; hit => { root.action("dismiss-card",0); } }
+                Text { y: 1px; height: 45px; color: root.sub; font-size: 16px; text: "歌曲信息"; horizontal-alignment: center; }
+                Rectangle {
+                    y: 59px; width: 215px; height: 215px; border-radius: 18px; clip: true; background: root.light ? #eeeef4 : #383847;
+                    if root.has-photo : Image { source: root.photo; image-fit: contain; width: 100%; height: 100%; }
+                    if !root.has-photo : Text { text: "♪"; color: root.paint; font-size: 67px; horizontal-alignment: center; }
+                }
+                Text { y: 290px; height: 38px; color: root.fg; text: root.card-title; font-size: 23px; font-weight: 700;
+                    overflow: elide; horizontal-alignment: center; }
+                Text { y: 330px; height: 26px; color: root.sub; text: root.card-artist; font-size: 17px; overflow: elide; horizontal-alignment: center; }
+                Text { y: 368px; height: 28px; color: root.paint; text: root.card-note + (root.remote ? "" : "    ·    缺少音频文件"); font-size: 15px; horizontal-alignment: center; }
+                Text { y: 416px; height: 60px; font-size: 16px; color: root.sub; horizontal-alignment: center;
+                    text: root.remote ? "无法按名称匹配。可用自定义源在已连接的歌单中查找。" : "将「歌手 - 歌名」音频文件传到收件箱，\n或添加个人曲库链接，匹配后即可播放。"; }
+                if root.remote : Button { x: (parent.width - 560px) / 2 + 2px; y: 506px; width: 177px; label: "用音源匹配"; bright: true; hit => { root.action("resolve",0); } }
+                Button { x: (parent.width - 560px) / 2 + (root.remote ? 191px : 96px); y: 506px; width: 177px; label: "传入音频"; bright: true; hit => { root.action("inbox",0); } }
+                Button { x: (parent.width - 560px) / 2 + (root.remote ? 380px : 288px); y: 506px; width: 177px; label: "添加链接"; light: root.light; hit => { root.action("add",0); } }
+            }
+        }
+    }
+    if root.immersive : Listening {
+        tv-mode: root.tv-mode;
+        wash: root.wash; has-wash: root.has-wash; disc: root.disc; masks: root.masks;
+        bg: root.bg;
+        glow: root.glow;
+        accent: root.accent;
+        mode: root.mode;
+        queue: root.queue;
+        queue-artists: root.queue-artists;
+        queue-count: root.queue-count;
+        queue-current: root.queue-current;
+        queue-offset: root.queue-offset;
+        lines: root.lines;
+        plain-text: root.plain-text;
+        plain-page: root.plain-page;
+        plain-pages: root.plain-pages;
+        show-lines: root.show-lines;
+        mv: root.mv;
+        mv-active: root.mv-active;
+        has-lines: root.has-lines;
+        cover: root.cover; embedded: root.embedded;
+        headline: root.count == 0 && !root.loading ? "音乐" : root.headline; artist: root.artist;
+        seconds: root.seconds; elapsed: root.elapsed; duration: root.duration;
+        line: root.lyric; following: root.next-line; wave: root.wave;
+        progress: root.progress; count: root.count; number: root.current + 1;
+        playing: root.playing; loading: root.loading; error: root.hint;
+        volume: root.volume; muted: root.muted;
+        action(a,n) => { root.action(a,n); } adjust(n,m) => { root.adjust(n,m); }
+    }
+}
