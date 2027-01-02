@@ -147,10 +147,13 @@ class UpcomingTests(unittest.TestCase):
     def test_age_is_from_completion_and_expiry_does_not_retry(self):
         for age in (60., 60.01):
             track = object()
-            self.up.plan(track, lambda cancelled: "value")
-            with self.up._cv:
-                self.assertTrue(self.up._cv.wait_for(lambda: self.up._finished is not None, 2))
-                end = self.up._finished
+            # Use an exact origin. Adding 60 to a real uptime and subtracting
+            # it again can round the deadline up to 60.00000000000001.
+            with patch("music_upcoming.monotonic", return_value=128.0):
+                self.up.plan(track, lambda cancelled: "value")
+                with self.up._cv:
+                    self.assertTrue(self.up._cv.wait_for(lambda: self.up._finished is not None, 2))
+                    end = self.up._finished
             with patch("music_upcoming.monotonic", return_value=end + age):
                 self.assertEqual(self.up.take(track, live), "value" if age == 60 else None)
             self.up.plan(track, lambda cancelled: "retry")
